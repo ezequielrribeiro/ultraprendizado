@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Autoavaliação{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}">← {{ meta.title }}</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>Autoavaliação</h1>
+    <p class="muted">Compare sua resposta com a referência e registre uma nota honesta.</p>
+  </div>
+</div>
+
+<div class="session-layout">
+  <div class="card">
+    <div class="row-badges">
+      <span class="badge badge-type">{{ item_type_labels[item.type] }}</span>
+      <span class="muted small">{{ item.id }}</span>
+    </div>
+    <div class="markdown prompt-text">{{ item.prompt|markdown }}</div>
+
+    <div class="reference-box">
+      <span class="label">Sua resposta</span>
+      <div class="answer-box">{{ answer_text }}</div>
+    </div>
+
+    <div class="reference-box">
+      <span class="label">Resposta de referência / critérios de aceite</span>
+      <div class="markdown">{{ item.answer_key|markdown }}</div>
+      {% if item.explanation %}
+      <span class="label">Explicação</span>
+      <div class="markdown muted">{{ item.explanation|markdown }}</div>
+      {% endif %}
+    </div>
+
+    <form method="post" action="/sessao/responder">
+      <input type="hidden" name="course_id" value="{{ roadmap.id }}">
+      <input type="hidden" name="module_id" value="{{ meta.id }}">
+      <input type="hidden" name="item_id" value="{{ item.id }}">
+      <input type="hidden" name="intent" value="self_result">
+      <input type="hidden" name="elapsed_seconds" value="{{ elapsed_seconds }}">
+      <input type="hidden" name="answer_text" value="{{ answer_text }}">
+
+      <p class="label">Como você foi?</p>
+      <div class="quality-grid">
+        {% for value, label in self_qualities %}
+        <label class="quality-option quality-{{ value }}">
+          <input type="radio" name="quality" value="{{ value }}" required>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="muted small"><strong>Não consegui</strong> = errou ou não soube; <strong>Difícil</strong> = acertou com esforço; <strong>Bom</strong> = respondeu bem; <strong>Fácil</strong> = domínio completo.</p>
+
+      <div class="field field-inline">
+        <label for="error_type">Se errou (Não consegui), classifique o motivo:</label>
+        <select id="error_type" name="error_type">
+          {% for err in classifiable_errors %}<option value="{{ err.value }}" {% if err.value == 'lacuna' %}selected{% endif %}>{{ error_labels[err.value] }}</option>{% endfor %}
+        </select>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Registrar autoavaliação</button>
+        <a class="btn btn-ghost" href="/sessao/{{ roadmap.id }}/{{ meta.id }}?item={{ item.id }}">Voltar sem registrar</a>
+      </div>
+    </form>
+  </div>
+
+  <aside class="session-side">
+    <div class="card">
+      <h3 class="card-title">Dica</h3>
+      <p class="small muted">Seja rigoroso: se sua resposta não cobriu o essencial da referência, escolha <strong>Não consegui</strong>. O item volta amanhã para você tentar de novo.</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Caderno · {{ roadmap.title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/conhecimento">← Base de conhecimento</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>Caderno de notas</h1>
+    <p class="muted">Resumos, conceitos, dúvidas, mnemônicos e insights de <strong>{{ roadmap.title }}</strong> — em Markdown no disco e pesquisáveis junto com as fontes.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento">Voltar à base</a>
+    <a class="btn btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/caderno/nova">+ Nova nota</a>
+  </div>
+</div>
+
+{% if note_errors %}
+<div class="flash flash-warning" role="alert">
+  <strong>Algumas notas não puderam ser lidas</strong> (continuam no disco; corrija o frontmatter e recarregue):
+  <ul class="plain-list small tight-list">
+    {% for item in note_errors %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if notes %}
+<div class="grid grid-2">
+  {% for note in notes %}
+  <div class="card note-card">
+    <div class="row-badges">
+      <span class="badge badge-type">{{ note_kind_labels[note.kind] }}</span>
+      <span class="badge">{{ note.id }}</span>
+      {% for tag in note.tags[:4] %}<span class="badge badge-tag">{{ tag }}</span>{% endfor %}
+    </div>
+    <h3 class="card-title"><a href="/cursos/{{ roadmap.id }}/conhecimento/caderno/{{ note.id }}">{{ note.title }}</a></h3>
+    <p class="muted small">{{ note.body|striptags|truncate(180, True, '…') }}</p>
+    <div class="muted small">
+      Atualizada em {{ note.updated_at|dt }}
+      {% if note.sources %} · fontes: {{ note.sources|join(', ') }}{% endif %}
+      {% if note.related %} · relacionadas: {{ note.related|join(', ') }}{% endif %}
+    </div>
+    <div class="actions">
+      <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/caderno/{{ note.id }}">Abrir / editar</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty-state">
+  <strong>Nenhuma nota ainda.</strong>
+  <span class="muted">Crie uma nota para registrar um resumo da aula, um conceito que ficou claro, uma dúvida ou um mnemônico. As notas entram na busca e podem ser citadas pela IA.</span>
+  <div class="actions"><a class="btn btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/caderno/nova">Criar primeira nota</a></div>
+</div>
+{% endif %}
+{% endblock %}

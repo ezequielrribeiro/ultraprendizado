@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Feedback{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ module_url }}">← {{ meta.title }}</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>Feedback</h1>
+    <p class="muted">{{ roadmap.title }} › {{ meta.title }} · {{ item.id }} · {% if source == 'simulado' %}simulado{% else %}sessão de estudo{% endif %}</p>
+  </div>
+</div>
+
+{% if event.correct %}
+<div class="flash flash-success"><strong>Resposta correta.</strong> Próxima revisão agendada para {{ item.srs.due_date|datebr }} (intervalo de {{ item.srs.interval_days }} dia(s)).</div>
+{% else %}
+<div class="flash flash-error"><strong>Resposta incorreta.</strong> Este item volta para revisão em {{ item.srs.due_date|datebr }} (intervalo de {{ item.srs.interval_days }} dia(s)).</div>
+{% endif %}
+
+<div class="card">
+  <div class="row-badges">
+    <span class="badge badge-type">{{ item_type_labels[item.type] }}</span>
+    <span class="muted small">{{ item.id }}</span>
+    <span class="badge">Qualidade {{ event.quality }}/5</span>
+    <span class="badge">Repetições: {{ item.srs.reps }}</span>
+    <span class="muted small">Tentativa nº {{ item.attempts }}{% if event.elapsed_seconds %} · {{ event.elapsed_seconds|duration }}{% endif %}</span>
+  </div>
+  <div class="markdown prompt-text">{{ item.prompt|markdown }}</div>
+
+  <div class="reference-box">
+    <span class="label">Sua resposta</span>
+    <div class="answer-box">{{ event.answer }}</div>
+  </div>
+
+  {% if event.feedback %}
+  <div class="reference-box">
+    <span class="label">Feedback da avaliação</span>
+    <div class="markdown">{{ event.feedback|markdown }}</div>
+  </div>
+  {% endif %}
+
+  <div class="reference-box">
+    <span class="label">Resposta esperada / critérios</span>
+    <div class="markdown">{{ item.answer_key|markdown }}</div>
+  </div>
+
+  {% if item.explanation %}
+  <div class="reference-box">
+    <span class="label">Explicação</span>
+    <div class="markdown muted">{{ item.explanation|markdown }}</div>
+  </div>
+  {% endif %}
+
+  {% if knowledge_refs %}
+  <div class="info-box kb-provenance">
+    <strong>Trechos da base de conhecimento consultados na avaliação:</strong>
+    <ul class="plain-list small tight-list">
+      {% for ref in knowledge_refs %}<li>{{ ref }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
+
+{% if pending %}
+<section class="section">
+  <div class="card classification-card">
+    <h2>Classifique o erro</h2>
+    <p class="muted">Antes de seguir, registre por que você errou. Isso alimenta o caderno de erros do módulo e ajuda a orientar as próximas revisões.</p>
+    <form method="post" action="/sessao/classificar">
+      <input type="hidden" name="course_id" value="{{ roadmap.id }}">
+      <input type="hidden" name="module_id" value="{{ meta.id }}">
+      <input type="hidden" name="item_id" value="{{ item.id }}">
+      <input type="hidden" name="attempt_id" value="{{ event.attempt_id }}">
+      <div class="quality-grid three">
+        {% for err in classifiable_errors %}
+        <label class="quality-option">
+          <input type="radio" name="error_type" value="{{ err.value }}" {% if err.value == 'lacuna' %}checked{% endif %} required>
+          <span>{{ error_labels[err.value] }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Classificar erro</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% elif error_value and not event.correct %}
+<div class="info-box">
+  Erro classificado como <strong>{{ error_labels.get(error_value, error_value) }}</strong>.
+  {% if roadmap.mode.value == 'exam' %}<a href="{{ module_url }}">Ver caderno de erros do módulo</a>.{% endif %}
+</div>
+{% elif source == 'simulado' and not event.correct %}
+<div class="info-box">A classificação dos erros do simulado é feita em lote no relatório da prova.</div>
+{% endif %}
+
+<div class="actions">
+  {% if pending %}
+  <span class="btn btn-primary btn-disabled" aria-disabled="true">Classifique o erro para liberar o próximo item</span>
+  {% else %}
+  <a class="btn btn-primary" href="{{ next_url }}">{{ next_label }}</a>
+  {% endif %}
+  <a class="btn" href="{{ module_url }}">Voltar ao módulo</a>
+  <a class="btn btn-ghost" href="/">Ir para Hoje</a>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Simulado · {{ roadmap.title }}{% endblock %}
+{% block content %}
+<div class="exam-bar" data-exam-bar>
+  <div class="exam-bar-inner">
+    <div>
+      <strong>{{ roadmap.title }}</strong>
+      <span class="muted small"> · {{ report.questions|length }} questão(ões) · {{ report.duration_minutes }} min</span>
+    </div>
+    <div class="exam-bar-actions">
+      <span class="exam-clock" id="exam-countdown" data-remaining="{{ remaining_seconds }}" aria-live="polite">{{ remaining_seconds|clock }}</span>
+      <button class="btn btn-primary" type="submit" form="exam-form" data-confirm="Entregar o simulado agora? Questões em branco contam como erro na nota.">Entregar simulado</button>
+    </div>
+  </div>
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>Simulado em andamento</h1>
+    <p class="muted">Responda às questões e clique em <strong>Entregar simulado</strong>. O resultado e o gabarito aparecem somente depois da entrega.</p>
+  </div>
+</div>
+
+<form id="exam-form" method="post" action="/simulado/{{ roadmap.id }}/submeter/{{ report.id }}" data-exam-form>
+  {% for view in views %}
+  <div class="card question-card exam-question">
+    <div class="row-badges">
+      <span class="badge">Questão {{ view.number }} de {{ views|length }}</span>
+      {% if view.meta %}<span class="badge badge-priority badge-{{ view.meta.priority.value|lower }}">Prioridade {{ view.meta.priority.value }}</span>
+      <span class="muted small">{{ view.meta.title }}</span>{% endif %}
+      {% if view.multi %}<span class="muted small">(pode haver mais de uma correta)</span>{% endif %}
+    </div>
+    {% if view.item %}
+    <div class="markdown prompt-text">{{ view.item.prompt|markdown }}</div>
+    <div class="options">
+      {% for option in view.item.options %}
+      <label class="option">
+        <input type="{{ 'checkbox' if view.multi else 'radio' }}" name="answer__{{ view.question.module_id }}__{{ view.question.item_id }}" value="{{ loop.index0 }}">
+        <span class="option-letter">{{ ['A','B','C','D','E','F','G','H','I','J'][loop.index0] if loop.index0 < 10 else loop.index }}</span>
+        <span class="option-text">{{ option }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">Questão indisponível (item removido do curso). Deixe em branco e siga para as demais.</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  <div class="actions">
+    <button class="btn btn-primary btn-lg" type="submit" data-confirm="Entregar o simulado agora? Questões em branco contam como erro na nota.">Entregar simulado</button>
+  </div>
+</form>
+{% endblock %}

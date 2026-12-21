@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Resultado do simulado{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}">← {{ roadmap.title }}</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>Resultado do simulado</h1>
+    <p class="muted">Iniciado em {{ report.started_at|dt }} · {{ report.duration_minutes }} min previstos{% if elapsed_seconds is not none %} · tempo gasto {{ elapsed_seconds|duration }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-primary" href="/simulado/{{ roadmap.id }}">Novo simulado</a>
+    <a class="btn" href="/cursos/{{ roadmap.id }}">Voltar ao curso</a>
+  </div>
+</div>
+
+{% if report.time_exceeded %}
+<div class="flash flash-warning">O tempo limite foi excedido; a entrega ocorreu após o prazo previsto.</div>
+{% endif %}
+
+<div class="stats-grid">
+  <div class="stat-card stat-highlight">
+    <span class="stat-value">{{ report.score.pct }}%</span>
+    <span class="stat-label">Aproveitamento</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{ report.score.correct }}/{{ report.score.total }}</span>
+    <span class="stat-label">Acertos</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{ report.score.answered }}</span>
+    <span class="stat-label">Respondidas</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{ report.score.skipped }}</span>
+    <span class="stat-label">Em branco</span>
+  </div>
+</div>
+
+<section class="section">
+  <div class="section-head"><h2>Desempenho por módulo</h2></div>
+  <div class="table-wrap card">
+    <table class="table">
+      <thead><tr><th>Módulo</th><th>Acertos</th><th>Respondidas</th><th>Aproveitamento</th></tr></thead>
+      <tbody>
+        {% for row in report.by_module %}
+        <tr>
+          <td>{{ module_titles.get(row.module_id, row.module_id) }}</td>
+          <td>{{ row.correct }}/{{ row.total }}</td>
+          <td>{{ row.answered }}/{{ row.total }}</td>
+          <td>{% if row.total %}{{ (100 * row.correct / row.total)|round(1) }}%{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if pending_count > 0 %}
+<section class="section">
+  <div class="card classification-card">
+    <h2>Classifique os erros ({{ pending_count }})</h2>
+    <p class="muted">O SRS já foi atualizado com suas respostas. Classifique o motivo de cada erro para registrar no caderno de erros do módulo. O padrão é <strong>lacuna de conteúdo</strong>; ajuste os casos de pegadinha ou falta de atenção.</p>
+    <form method="post" action="/simulado/{{ roadmap.id }}/resultado/{{ report.id }}/classificar">
+      <div class="classify-list">
+        {% for view in views %}
+        {% if view.question.pending_classification %}
+        <div class="classify-row">
+          <div class="classify-info">
+            <strong>Questão {{ view.number }}</strong>
+            <span class="muted small">{{ view.meta.title if view.meta else view.question.module_id }}</span>
+            <div class="small">{{ view.item.prompt|truncate(140, True, '…') if view.item else 'Item removido' }}</div>
+          </div>
+          <select name="erro__{{ view.question.module_id }}__{{ view.question.item_id }}" aria-label="Tipo de erro da questão {{ view.number }}">
+            {% for err in classifiable_errors %}<option value="{{ err.value }}" {% if err.value == 'lacuna' %}selected{% endif %}>{{ error_labels[err.value] }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Salvar classificações</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="section-head"><h2>Gabarito comentado</h2></div>
+  {% for view in views %}
+  <div class="card review-card">
+    <div class="row-badges">
+      <span class="badge">Questão {{ view.number }}</span>
+      {% if not view.question.answered %}
+      <span class="badge badge-skip">Em branco</span>
+      {% elif view.question.correct %}
+      <span class="badge badge-ok">Acerto</span>
+      {% else %}
+      <span class="badge badge-due">Erro</span>
+      {% endif %}
+      {% if view.meta %}<span class="muted small">{{ view.meta.title }}</span>{% endif %}
+    </div>
+    {% if view.item %}
+    <div class="markdown prompt-text">{{ view.item.prompt|markdown }}</div>
+    <div class="review-answers">
+      <div><span class="label">Sua resposta</span><div class="answer-box">{{ view.your_answer }}</div></div>
+      <div><span class="label">Resposta correta</span><div class="answer-box">{{ view.expected_answer }}</div></div>
+    </div>
+    {% if view.item.explanation %}
+    <div class="reference-box"><span class="label">Explicação</span><div class="markdown muted">{{ view.item.explanation|markdown }}</div></div>
+    {% endif %}
+    {% if view.question.answered and not view.question.correct %}
+      {% if view.question.error_type %}
+      <p class="small">Erro classificado como <strong>{{ error_labels.get(view.question.error_type.value, view.question.error_type.value) }}</strong>.</p>
+      {% else %}
+      <p class="small muted">Erro ainda não classificado — use o formulário acima para registrá-lo no caderno de erros.</p>
+      {% endif %}
+    {% elif not view.question.answered %}
+    <p class="small muted">Em branco: conta como erro na nota, sem alterar o SRS e sem entrar no caderno de erros.</p>
+    {% endif %}
+    {% else %}
+    <p class="muted">Item removido do curso; questão desconsiderada para o SRS.</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

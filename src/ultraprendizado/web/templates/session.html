@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Sessão · {{ meta.title }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}">← {{ meta.title }}</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>{{ meta.title }}</h1>
+    <div class="row-badges">
+      <span class="badge badge-mode badge-mode-{{ roadmap.mode.value }}">{{ mode_labels[roadmap.mode] }}</span>
+      <span class="badge badge-priority badge-{{ meta.priority.value|lower }}">Prioridade {{ meta.priority.value }}</span>
+      <span class="muted small">{{ progress.items_done }}/{{ progress.items_total }} concluídos · domínio {{ progress.mastery|pct }}</span>
+    </div>
+  </div>
+  <div class="actions">
+    <span class="timer-pill" title="Tempo nesta tela">⏱ <span id="timer" data-timer>00:00</span></span>
+  </div>
+</div>
+
+{% if item is none %}
+<div class="card empty-state big-empty">
+  <span class="big-emoji" aria-hidden="true">✅</span>
+  <h2>Módulo concluído por hoje</h2>
+  <p class="muted">Não há revisões vencidas nem itens inéditos neste módulo. Os itens errados hoje voltam amanhã; os acertados voltam na data agendada pelo SM-2.</p>
+  <div class="actions center">
+    <a class="btn btn-primary" href="/">Ir para Hoje</a>
+    <a class="btn" href="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}">Ver módulo</a>
+    <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}">Voltar ao curso</a>
+  </div>
+</div>
+{% else %}
+<div class="session-layout">
+  <div class="question-card card">
+    <div class="row-badges">
+      <span class="badge badge-type">{{ item_type_labels[item.type] }}</span>
+      <span class="muted small">{{ item.id }}</span>
+      {% if item.attempts == 0 %}<span class="badge badge-state-new">Novo</span>{% else %}<span class="badge badge-due">Revisão</span>{% endif %}
+      {% for tag in item.tags[:5] %}<span class="badge badge-tag">{{ tag }}</span>{% endfor %}
+    </div>
+    <div class="markdown prompt-text">{{ item.prompt|markdown }}</div>
+
+    {% if is_objective %}
+    <form id="answer-form" method="post" action="/sessao/responder" data-enter-submit="1">
+      <input type="hidden" name="course_id" value="{{ roadmap.id }}">
+      <input type="hidden" name="module_id" value="{{ meta.id }}">
+      <input type="hidden" name="item_id" value="{{ item.id }}">
+      <input type="hidden" name="intent" value="objective">
+      <input type="hidden" name="elapsed_seconds" value="0" class="js-elapsed">
+      <p class="muted small">{% if is_multi %}Marque <strong>todas</strong> as alternativas corretas.{% else %}Selecione <strong>uma</strong> alternativa.{% endif %}</p>
+      <div class="options">
+        {% for option in item.options %}
+        <label class="option">
+          <input type="{{ 'checkbox' if is_multi else 'radio' }}" name="selected" value="{{ loop.index0 }}" data-option-key="{{ loop.index }}">
+          <span class="option-letter">{{ ['A','B','C','D','E','F','G','H','I','J'][loop.index0] if loop.index0 < 10 else loop.index }}</span>
+          <span class="option-text">{{ option }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Confirmar resposta</button>
+        <span class="muted small">Atalhos: teclas <kbd>1</kbd>–<kbd>9</kbd> marcam alternativas; <kbd>Enter</kbd> confirma.</span>
+      </div>
+    </form>
+
+    {% elif item.type.value == 'flashcard' %}
+      {% if not reveal %}
+      <p class="muted">Tente lembrar a resposta de memória antes de revelar. Depois avalie com honestidade — a nota define quando o item volta.</p>
+      <div class="form-actions">
+        <a class="btn btn-primary" href="/sessao/{{ roadmap.id }}/{{ meta.id }}?item={{ item.id }}&reveal=1">Mostrar resposta</a>
+      </div>
+      {% else %}
+      <div class="reference-box">
+        <span class="label">Resposta de referência</span>
+        <div class="markdown">{{ item.answer_key|markdown }}</div>
+        {% if item.explanation %}<div class="markdown muted">{{ item.explanation|markdown }}</div>{% endif %}
+      </div>
+      <form method="post" action="/sessao/responder">
+        <input type="hidden" name="course_id" value="{{ roadmap.id }}">
+        <input type="hidden" name="module_id" value="{{ meta.id }}">
+        <input type="hidden" name="item_id" value="{{ item.id }}">
+        <input type="hidden" name="intent" value="self_result">
+        <input type="hidden" name="elapsed_seconds" value="0" class="js-elapsed">
+        <input type="hidden" name="answer_text" value="">
+        <p class="label">Como você foi?</p>
+        <div class="quality-grid">
+          {% for value, label in self_qualities %}
+          <label class="quality-option quality-{{ value }}">
+            <input type="radio" name="quality" value="{{ value }}" required>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="field field-inline">
+          <label for="error_type">Se errou, qual foi o motivo?</label>
+          <select id="error_type" name="error_type">
+            {% for err in classifiable_errors %}<option value="{{ err.value }}" {% if err.value == 'lacuna' %}selected{% endif %}>{{ error_labels[err.value] }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Registrar revisão</button>
+        </div>
+      </form>
+      {% endif %}
+
+    {% else %}
+    <form method="post" action="/sessao/responder">
+      <input type="hidden" name="course_id" value="{{ roadmap.id }}">
+      <input type="hidden" name="module_id" value="{{ meta.id }}">
+      <input type="hidden" name="item_id" value="{{ item.id }}">
+      <input type="hidden" name="elapsed_seconds" value="0" class="js-elapsed">
+      <label class="label" for="answer_text">Sua resposta</label>
+      <textarea id="answer_text" name="answer_text" rows="8" required placeholder="Responda de memória, explique com suas palavras (técnica Feynman), descreva o plano ou rascunhe a solução..."></textarea>
+      <p class="muted small">
+        {% if item.type.value == 'feynman' %}Explique como se estivesse ensinando alguém; a avaliação aponta as lacunas da explicação.
+        {% elif item.type.value == 'challenge' %}Descreva a solução ou os passos do desafio. A referência traz os critérios de aceite.
+        {% else %}Responda à questão aberta. A avaliação compara sua resposta com a referência.{% endif %}
+      </p>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" name="intent" value="evaluate">
+          {% if ai_available %}Avaliar com IA ({{ provider_name }}){% else %}Gerar prompt de avaliação{% endif %}
+        </button>
+        <button class="btn" type="submit" name="intent" value="self_assess">Autoavaliar (ver referência)</button>
+      </div>
+      {% if not ai_available %}<p class="muted small">No modo manual, o app gera o prompt de avaliação com sua resposta já incluída; cole o JSON da IA de volta para registrar a nota.</p>{% endif %}
+    </form>
+    {% endif %}
+  </div>
+
+  <aside class="session-side">
+    <div class="card">
+      <h3 class="card-title">Como funciona</h3>
+      <ul class="plain-list small">
+        <li><strong>Recuperação ativa:</strong> tente responder antes de olhar a referência.</li>
+        <li><strong>Nota ↔ revisão:</strong> errar traz o item de volta amanhã; acertar aumenta o intervalo (SM-2).</li>
+        <li><strong>Erros em exames:</strong> ao errar, você classifica o motivo para o caderno de erros.</li>
+      </ul>
+      <a class="btn btn-sm btn-ghost" href="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}">Sair da sessão</a>
+    </div>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

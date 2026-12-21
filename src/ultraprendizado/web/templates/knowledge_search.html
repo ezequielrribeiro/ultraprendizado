@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Buscar · Conhecimento{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/conhecimento">← Base de conhecimento</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>Buscar na base de conhecimento</h1>
+    <p class="muted">{{ roadmap.title }} · busca local nos trechos das fontes e notas (BM25{% if status and status.configured_model %} + embeddings{% endif %}).</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/nova">+ Nova fonte</a>
+    <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}/conhecimento">Voltar à base</a>
+  </div>
+</div>
+
+{% if status_error %}
+<div class="flash flash-error">Não foi possível ler o estado do índice: {{ status_error }}</div>
+{% elif status and status.index_error %}
+<div class="flash flash-error">Índice inválido: {{ status.index_error }}. <a href="/cursos/{{ roadmap.id }}/conhecimento">Reindexe na página da base</a>.</div>
+{% elif status and status.outdated %}
+<div class="flash flash-warning">O índice está desatualizado (há mudanças não indexadas). Os resultados podem não refletir o disco — <a href="/cursos/{{ roadmap.id }}/conhecimento">reindexe na página da base</a>.</div>
+{% endif %}
+
+<form method="get" action="/cursos/{{ roadmap.id }}/conhecimento/busca" class="card kb-search-form">
+  <div class="kb-search-row">
+    <div class="field kb-search-query">
+      <label for="q">Pergunta ou palavras-chave</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="Ex.: como funciona o Lambda? / Security Group vs NACL" required>
+    </div>
+    <div class="field">
+      <label for="tipo">Tipo</label>
+      <select id="tipo" name="tipo">
+        <option value="" {% if not tipo %}selected{% endif %}>Tudo</option>
+        <option value="fonte" {% if tipo == 'fonte' %}selected{% endif %}>Somente fontes</option>
+        <option value="nota" {% if tipo == 'nota' %}selected{% endif %}>Somente notas</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="modulo">Módulo</label>
+      <select id="modulo" name="modulo">
+        <option value="" {% if not modulo %}selected{% endif %}>Todo o curso</option>
+        {% for module in roadmap.modules %}
+        <option value="{{ module.id }}" {% if modulo == module.id %}selected{% endif %}>{{ module.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field kb-search-submit">
+      <label>&nbsp;</label>
+      <button class="btn btn-primary" type="submit">Buscar</button>
+    </div>
+  </div>
+</form>
+
+{% if consulta %}
+<section class="section">
+  <div class="card kb-answer">
+    <div class="row-badges">
+      <span class="badge badge-ok">Resposta da IA</span>
+      <span class="muted small">{{ consulta.ts|dt }} · modo {{ consulta.mode_used }}</span>
+    </div>
+    <h2>{{ consulta.question }}</h2>
+    <div class="markdown">{{ consulta.answer_markdown|markdown }}</div>
+    {% if consulta.cited_refs %}
+    <div class="kb-citations">
+      <span class="label">Fontes citadas</span>
+      {% for ref in consulta.cited_refs %}
+        {% if ref in ref_map %}
+        <div class="kb-citation"><span class="badge badge-type">{{ ref }}</span> <a href="/cursos/{{ roadmap.id }}/conhecimento/busca?q={{ ref_map[ref].citation|urlencode }}">{{ ref_map[ref].citation }}</a></div>
+        {% else %}
+        <div class="kb-citation"><span class="badge badge-type">{{ ref }}</span></div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if consulta.refs %}
+    <details class="kb-details">
+      <summary>Trechos fornecidos à IA ({{ consulta.refs|length }})</summary>
+      <ul class="plain-list small">
+        {% for item in consulta.refs %}<li><strong>[{{ item.ref }}]</strong> {{ item.citation }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% if consulta.warning %}<p class="muted small">Aviso da busca: {{ consulta.warning }}</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if result is not none %}
+<section class="section">
+  <div class="section-head">
+    <h2>Resultados para “{{ q }}”</h2>
+    <span class="muted small">
+      {{ result.hits|length }} trecho(s) · modo {{ 'híbrido (BM25 + embeddings)' if result.mode_used == 'hibrido' else 'lexical (BM25)' }}
+      {% if result.total_chunks %} · {{ result.total_chunks }} chunk(s) no índice{% endif %}
+    </span>
+  </div>
+
+  {% if result.warning %}<div class="flash flash-info">{{ result.warning }}</div>{% endif %}
+
+  {% if result.hits %}
+  <div class="list">
+    {% for hit in result.hits %}
+    <div class="card kb-hit">
+      <div class="row-badges">
+        <span class="badge badge-type">{{ hit.ref }}</span>
+        <span class="badge">{{ 'Nota' if hit.doc_kind.value == 'nota' else 'Fonte' }}</span>
+        {% if hit.page %}<span class="badge">página {{ hit.page }}</span>{% endif %}
+        {% if hit.section %}<span class="badge badge-tag">{{ hit.section }}</span>{% endif %}
+        <span class="muted small">score {{ '%.4f'|format(hit.score) }}{% if hit.lexical_rank is not none %} · lexical #{{ hit.lexical_rank + 1 }}{% endif %}{% if hit.semantic_rank is not none %} · semântico #{{ hit.semantic_rank + 1 }}{% endif %}</span>
+      </div>
+      <div class="kb-hit-citation">
+        {% if hit.doc_kind.value == 'nota' %}
+        <a href="/cursos/{{ roadmap.id }}/conhecimento/caderno/{{ hit.doc_id }}">{{ hit.citation }}</a>
+        {% else %}
+        <a href="/cursos/{{ roadmap.id }}/conhecimento/fontes/{{ hit.doc_id }}">{{ hit.citation }}</a>
+        {% endif %}
+      </div>
+      <div class="answer-box kb-hit-text">{{ hit.text }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if do_ask %}
+  <div class="card kb-ask-card">
+    <h3 class="card-title">Quer uma resposta fundamentada?</h3>
+    <p class="muted small">
+      A IA recebe os trechos recuperados (com os rótulos {{ result.hits|map(attribute='ref')|unique|join(', ') }}) e responde citando as fontes.
+      {% if not ai_available %}No modo Manual Bridge, o app gera o prompt com os trechos e sua pergunta; você cola o JSON de volta.{% endif %}
+    </p>
+    <form method="post" action="/cursos/{{ roadmap.id }}/conhecimento/busca/consultar">
+      <input type="hidden" name="question" value="{{ q }}">
+      <input type="hidden" name="tipo" value="{{ tipo }}">
+      <input type="hidden" name="modulo" value="{{ modulo }}">
+      <button class="btn btn-primary" type="submit">{% if ai_available %}Responder com IA usando estes trechos{% else %}Gerar prompt para responder com IA{% endif %}</button>
+    </form>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="card empty-state">
+    <strong>Nenhum trecho encontrado.</strong>
+    <span class="muted">Tente outras palavras-chave, remova os filtros ou adicione/indexe fontes na base de conhecimento. A busca lexical não usa sinônimos: com embeddings ativos, perguntas semânticas funcionam melhor.</span>
+  </div>
+  {% endif %}
+</section>
+{% elif not consulta %}
+<div class="card empty-state">
+  <strong>Como funciona</strong>
+  <span class="muted">
+    A busca percorre os trechos indexados das fontes e notas e mostra citações (aula, seção, página). Ela é sempre local.
+    Se quiser, peça em seguida uma resposta à IA fundamentada nesses trechos — a resposta fica salva e cita os rótulos [F1], [N1].
+  </span>
+</div>
+{% endif %}
+
+{% if recentes %}
+<section class="section">
+  <div class="section-head"><h2>Consultas recentes</h2></div>
+  <div class="list">
+    {% for item in recentes %}
+    <div class="card item-card doc-row">
+      <div class="row-main">
+        <div class="row-badges"><span class="badge badge-type">Consulta</span><span class="muted small">{{ item.ts|dt }} · modo {{ item.mode_used }}</span></div>
+        <div class="row-title">{{ item.question }}</div>
+      </div>
+      <div class="row-action">
+        <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/busca?consulta={{ item.id }}">Ver resposta</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }} · Conhecimento{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/conhecimento">← Base de conhecimento</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>{{ meta.title }}</h1>
+    <div class="row-badges">
+      <span class="badge badge-type">{{ source_kind_labels[meta.kind] }}</span>
+      <span class="badge">{{ meta.id }}</span>
+      {% if meta.order %}<span class="badge">#{{ meta.order }}</span>{% endif %}
+      {% if meta.section %}<span class="badge">{{ meta.section }}</span>{% endif %}
+      {% if meta.module_id %}<span class="badge badge-ok">{{ module_titles.get(meta.module_id, meta.module_id) }}</span>{% endif %}
+      {% if meta.video_url %}<a class="badge badge-ok" href="{{ meta.video_url }}" target="_blank" rel="noopener noreferrer">vídeo da aula ↗</a>{% endif %}
+      {% for tag in meta.tags %}<span class="badge badge-tag">{{ tag }}</span>{% endfor %}
+    </div>
+    <p class="muted small">
+      {{ meta.char_count }} caracteres · criada em {{ meta.created_at|dt }} · atualizada em {{ meta.updated_at|dt }}
+      {% if meta.filename_original %} · arquivo original <code>{{ meta.filename_original }}</code>{% endif %}
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/{{ meta.id }}/download">Baixar Markdown</a>
+    <form method="post" action="/cursos/{{ roadmap.id }}/conhecimento/fontes/{{ meta.id }}/remover" class="inline-form">
+      <button class="btn btn-danger" type="submit" data-confirm="Remover a fonte &quot;{{ meta.title }}&quot; e seus trechos do índice?">Remover fonte</button>
+    </form>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="col-main">
+    <section class="section">
+      <div class="section-head">
+        <h2>Conteúdo convertido</h2>
+        <span class="muted small">conhecimento/fontes/{{ meta.id }}/conteudo.md</span>
+      </div>
+      <div class="card markdown kb-content">
+        {{ content|markdown }}
+      </div>
+    </section>
+  </div>
+
+  <aside class="col-side">
+    <section class="section">
+      <div class="section-head"><h2>Metadados</h2></div>
+      <div class="card">
+        <form method="post" action="/cursos/{{ roadmap.id }}/conhecimento/fontes/{{ meta.id }}">
+          <div class="field">
+            <label for="title">Título</label>
+            <input type="text" id="title" name="title" maxlength="160" value="{{ meta.title }}" required>
+          </div>
+          <div class="field">
+            <label for="section">Seção / módulo de origem</label>
+            <input type="text" id="section" name="section" maxlength="120" value="{{ meta.section or '' }}" placeholder="Ex.: Módulo 1 — Fundamentos">
+          </div>
+          <div class="field">
+            <label for="module_id">Módulo do curso</label>
+            <select id="module_id" name="module_id">
+              <option value="">Nenhum (usar em todo o curso)</option>
+              {% for module in modules %}
+              <option value="{{ module.id }}" {% if meta.module_id == module.id %}selected{% endif %}>{{ module.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="order">Ordem</label>
+              <input type="number" id="order" name="order" min="0" value="{{ meta.order }}">
+            </div>
+            <div class="field">
+              <label for="video_url">URL do vídeo</label>
+              <input type="url" id="video_url" name="video_url" value="{{ meta.video_url or '' }}" placeholder="https://...">
+            </div>
+          </div>
+          <div class="field">
+            <label for="tags">Tags</label>
+            <input type="text" id="tags" name="tags" value="{{ meta.tags|join(', ') }}">
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Salvar metadados</button>
+          </div>
+        </form>
+        <p class="muted small kb-hint">
+          Para corrigir a transcrição, edite <code>conteudo.md</code> na pasta da fonte e clique em <strong>Reindexar</strong> na página da base.
+          {% if has_original %}O arquivo original enviado foi preservado como <code>{{ original_name }}</code>.{% endif %}
+        </p>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

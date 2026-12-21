@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Hoje{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Hoje</h1>
+    <p class="muted">Qual é a sua próxima ação de estudo? {{ today|datebr }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/novo">+ Novo curso</a>
+  </div>
+</div>
+
+{% if not has_courses %}
+<section class="card hero">
+  <h2>Comece pelo seu primeiro curso</h2>
+  <p>Transforme um tema livre, um edital ou um material seu (PDF, texto, anotações) em um plano de estudo ativo:
+     desafios práticos com Feynman no modo <strong>Habilidade</strong>, ou questões e simulados com caderno de erros no modo <strong>Exame</strong>.</p>
+  <p class="muted">Funciona sem chave de API: o app gera o prompt e você cola a resposta de qualquer IA (ou configure o Gemini para gerar tudo automaticamente).</p>
+  <div class="actions">
+    <a class="btn btn-primary btn-lg" href="/novo">Criar meu primeiro curso</a>
+  </div>
+</section>
+{% else %}
+<div class="stats-grid">
+  <div class="stat-card">
+    <span class="stat-value">{{ total_due }}</span>
+    <span class="stat-label">revisões vencidas</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{ stats.attempts }}</span>
+    <span class="stat-label">itens respondidos hoje</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">{{ stats.correct }}</span>
+    <span class="stat-label">acertos hoje</span>
+  </div>
+</div>
+
+<section class="section">
+  <div class="section-head">
+    <h2>Revisões vencidas</h2>
+    {% if total_due > due|length %}<span class="muted small">mostrando {{ due|length }} de {{ total_due }}</span>{% endif %}
+  </div>
+  {% if due %}
+  <div class="list">
+    {% for entry in due %}
+    <div class="list-row card">
+      <div class="row-main">
+        <div class="row-badges">
+          <span class="badge badge-priority badge-{{ entry.priority.value|lower }}">Prioridade {{ entry.priority.value }}</span>
+          <span class="muted small">{{ entry.course_title }} › {{ entry.module_title }}</span>
+        </div>
+        <div class="row-title">{{ entry.item_prompt }}</div>
+        <div class="muted small">
+          {% if entry.overdue_days > 0 %}Venceu há {{ entry.overdue_days }} dia(s){% else %}Vence hoje{% endif %}
+          · {{ item_type_labels[entry.item_type] }}
+        </div>
+      </div>
+      <div class="row-action">
+        <a class="btn btn-primary btn-sm" href="/sessao/{{ entry.course_id }}/{{ entry.module_id }}?item={{ entry.item_id }}">Revisar</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty-state">
+    <strong>Nenhuma revisão vencida hoje.</strong>
+    <span class="muted">Os itens que você acertou voltam automaticamente na data certa.</span>
+  </div>
+  {% endif %}
+</section>
+
+<section class="section">
+  <div class="section-head"><h2>Próximo bloco de estudo</h2></div>
+  {% if blocks %}
+  <div class="grid grid-2">
+    {% for block in blocks %}
+    <div class="card">
+      <div class="row-badges">
+        <span class="badge badge-mode badge-mode-{{ block.mode.value }}">{{ mode_short[block.mode] }}</span>
+        <span class="badge badge-priority badge-{{ block.priority.value|lower }}">Prioridade {{ block.priority.value }}</span>
+      </div>
+      <h3 class="card-title">{{ block.module_title }}</h3>
+      <p class="muted small">{{ block.course_title }}</p>
+      <div class="progress-row">
+        <span class="small muted">{{ block.progress.items_done }}/{{ block.progress.items_total }} itens concluídos · domínio {{ block.progress.mastery|pct }}</span>
+      </div>
+      <div class="progress"><span style="width: {{ (block.progress.mastery * 100)|round(0) }}%"></span></div>
+      <div class="actions">
+        <a class="btn btn-primary" href="/sessao/{{ block.course_id }}/{{ block.module_id }}">Estudar agora</a>
+        <a class="btn btn-ghost" href="/cursos/{{ block.course_id }}">Ver curso</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty-state">
+    <strong>Todos os módulos dos cursos ativos foram concluídos.</strong>
+    <span class="muted">Continue revisando os itens vencidos acima ou <a href="/novo">crie um novo curso</a>.</span>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

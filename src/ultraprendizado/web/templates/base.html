@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Hoje{% endblock %} · {{ app_name }}</title>
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">U</span>
+        <span>ultraprendizado</span>
+      </a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">Hoje</a>
+        <a href="/cursos" class="{% if request.url.path.startswith('/cursos') %}active{% endif %}">Cursos</a>
+        <a href="/novo" class="{% if request.url.path.startswith('/novo') %}active{% endif %}">Novo curso</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if notice %}<div class="flash flash-notice" role="status">{{ notice }}</div>{% endif %}
+    {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Local-first · seus dados ficam em arquivos na sua máquina.</span>
+      <span>IA: <strong>{{ provider_name }}</strong> · <a href="/export">Exportar backup (.zip)</a></span>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
+</body>
+</html>
