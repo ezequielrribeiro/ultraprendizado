@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from typer.main import get_command
 from typer.testing import CliRunner
 
 from ultraprendizado import __version__
@@ -22,18 +23,16 @@ def _clear_env(monkeypatch):
 
 
 def test_cli_version_and_help():
-    wide_env = {"COLUMNS": "140", "NO_COLOR": "1"}
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0
     assert result.output.strip() == f"ultraprendizado {__version__}"
-    help_result = runner.invoke(app, ["--help"], env=wide_env)
-    assert help_result.exit_code == 0
-    for command in ("start", "list", "backup", "init", "doctor", "update", "conhecimento"):
-        assert command in help_result.output
-    update_help = runner.invoke(app, ["update", "--help"], env=wide_env)
-    assert update_help.exit_code == 0
-    for option in ("--check", "--dry-run", "--rollback", "--from", "--version"):
-        assert option in update_help.output
+    assert runner.invoke(app, ["--help"]).exit_code == 0
+    assert runner.invoke(app, ["update", "--help"]).exit_code == 0
+    group = get_command(app)
+    assert {"start", "list", "backup", "init", "doctor", "update", "conhecimento"} <= set(group.commands)
+    update_params = group.commands["update"].params
+    option_names = {opt for param in update_params for opt in getattr(param, "opts", [])}
+    assert {"--check", "--dry-run", "--rollback", "--from", "--version"} <= option_names
 
 
 def test_cli_init_is_idempotent_in_state_dir(tmp_path, monkeypatch):
