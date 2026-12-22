@@ -44,5 +44,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $files = (Get-ChildItem dist -File).FullName
+          $files = (Get-ChildItem dist -File | Where-Object { $_.Name -notlike '.*' }).FullName
           gh release create $tag $files --title $tag --generate-notes
