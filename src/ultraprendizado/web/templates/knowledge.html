@@ -1,95 +1,95 @@
 {% extends "base.html" %}
-{% block title %}Conhecimento · {{ roadmap.title }}{% endblock %}
+{% block title %}{{ t('Conhecimento') }} · {{ roadmap.title }}{% endblock %}
 {% block content %}
 <div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}">← {{ roadmap.title }}</a></div>
 
 <div class="page-head">
   <div>
-    <h1>Base de conhecimento</h1>
-    <p class="muted">Fontes, caderno de notas e busca do curso <strong>{{ roadmap.title }}</strong>. Tudo fica em <code>conhecimento/</code> dentro da pasta do curso.</p>
+    <h1>{{ t('Base de conhecimento') }}</h1>
+    <p class="muted">{{ t('Fontes, caderno de notas e busca do curso') }} <strong>{{ roadmap.title }}</strong>. {{ t('Tudo fica em') }} <code>conhecimento/</code> {{ t('dentro da pasta do curso.') }}</p>
   </div>
   <div class="actions">
-    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento/busca">Buscar</a>
-    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento/caderno/nova">+ Nova nota</a>
-    <a class="btn btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/nova">+ Nova fonte</a>
+    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento/busca">{{ t('Buscar') }}</a>
+    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento/caderno/nova">+ {{ t('Nova nota') }}</a>
+    <a class="btn btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/nova">+ {{ t('Nova fonte') }}</a>
   </div>
 </div>
 
 <div class="stats-grid">
   <div class="stat-card">
     <span class="stat-value">{{ status.sources_count }}</span>
-    <span class="stat-label">Fontes</span>
+    <span class="stat-label">{{ t('Fontes') }}</span>
   </div>
   <div class="stat-card">
     <span class="stat-value">{{ status.notes_count }}</span>
-    <span class="stat-label">Notas no caderno</span>
+    <span class="stat-label">{{ t('Notas no caderno') }}</span>
   </div>
   <div class="stat-card">
     <span class="stat-value">{{ status.chunks }}</span>
-    <span class="stat-label">Trechos indexados</span>
+    <span class="stat-label">{{ t('Trechos indexados') }}</span>
   </div>
   <div class="stat-card">
-    <span class="stat-value kb-mode-value">{{ status.mode_label }}</span>
-    <span class="stat-label">Modo de busca{% if status.built_at %} · índice de {{ status.built_at|dt }}{% endif %}</span>
+    <span class="stat-value kb-mode-value">{{ t(status.mode_label) }}</span>
+    <span class="stat-label">{{ t('Modo de busca') }}{% if status.built_at %} · {{ t('índice de') }} {{ status.built_at|dt }}{% endif %}</span>
   </div>
 </div>
 
 <div class="card kb-index-card">
   <div class="section-head">
-    <h2>Índice</h2>
+    <h2>{{ t('Índice') }}</h2>
     <div class="actions inline-actions">
       <form method="post" action="/cursos/{{ roadmap.id }}/conhecimento/reindexar" class="inline-form">
-        <button class="btn btn-sm" type="submit">Reindexar (incremental)</button>
+        <button class="btn btn-sm" type="submit">{{ t('Reindexar (incremental)') }}</button>
       </form>
       <form method="post" action="/cursos/{{ roadmap.id }}/conhecimento/reindexar" class="inline-form">
         <input type="hidden" name="full" value="1">
-        <button class="btn btn-sm" type="submit">Reindexar tudo</button>
+        <button class="btn btn-sm" type="submit">{{ t('Reindexar tudo') }}</button>
       </form>
     </div>
   </div>
 
   {% if status.index_error %}
-  <div class="flash flash-error">Índice inválido: {{ status.index_error }}. Use <strong>Reindexar tudo</strong> para reconstruir.</div>
+  <div class="flash flash-error">{{ t('Índice inválido:') }} {{ status.index_error }}. {{ t('Use') }} <strong>{{ t('Reindexar tudo') }}</strong> {{ t('para reconstruir.') }}</div>
   {% endif %}
   {% if status.outdated and not status.index_error %}
   <div class="flash flash-warning">
-    <strong>Índice desatualizado.</strong>
-    {% if status.stale_docs %}Alterados: {{ status.stale_docs|join(', ') }}.{% endif %}
-    {% if status.unindexed_docs %}Não indexados: {{ status.unindexed_docs|join(', ') }}.{% endif %}
-    {% if status.removed_docs %}Removidos do disco: {{ status.removed_docs|join(', ') }}.{% endif %}
-    Reindexe para atualizar a busca.
+    <strong>{{ t('Índice desatualizado.') }}</strong>
+    {% if status.stale_docs %}{{ t('Alterados:') }} {{ status.stale_docs|join(', ') }}.{% endif %}
+    {% if status.unindexed_docs %}{{ t('Não indexados:') }} {{ status.unindexed_docs|join(', ') }}.{% endif %}
+    {% if status.removed_docs %}{{ t('Removidos do disco:') }} {{ status.removed_docs|join(', ') }}.{% endif %}
+    {{ t('Reindexe para atualizar a busca.') }}
   </div>
   {% endif %}
   {% if status.needs_full_reindex %}
-  <div class="flash flash-warning">O índice foi gerado com o modelo de embeddings <code>{{ status.embedding_model }}</code>, mas o configurado agora é <code>{{ status.configured_model }}</code>. Use <strong>Reindexar tudo</strong> para voltar à busca híbrida.</div>
+  <div class="flash flash-warning">{{ t('O índice foi gerado com o modelo de embeddings') }} <code>{{ status.embedding_model }}</code>, {{ t('mas o configurado agora é') }} <code>{{ status.configured_model }}</code>. {{ t('Use') }} <strong>{{ t('Reindexar tudo') }}</strong> {{ t('para voltar à busca híbrida.') }}</div>
   {% elif status.configured_model and status.chunks > 0 and status.has_index and not status.hybrid_ready and not status.index_error %}
-  <div class="flash flash-info">Busca em modo lexical. Os embeddings configurados (<code>{{ status.configured_model }}</code>) ainda não estão aplicados ao índice — reindexe para ativá-los (se o provedor estiver disponível).</div>
+  <div class="flash flash-info">{{ t('Busca em modo lexical. Os embeddings configurados') }} (<code>{{ status.configured_model }}</code>) {{ t('ainda não estão aplicados ao índice — reindexe para ativá-los (se o provedor estiver disponível).') }}</div>
   {% endif %}
   {% if status.warnings %}
   <div class="flash flash-warning">
-    <strong>Avisos:</strong>
+    <strong>{{ t('Avisos:') }}</strong>
     <ul class="plain-list small tight-list">
       {% for warning in status.warnings %}<li>{{ warning }}</li>{% endfor %}
     </ul>
   </div>
   {% endif %}
   {% if status.chunks == 0 and not status.outdated and not status.index_error %}
-  <p class="muted small">O índice está vazio. Adicione fontes (transcrições, PDFs, textos) ou notas para começar a base de conhecimento.</p>
+  <p class="muted small">{{ t('O índice está vazio. Adicione fontes (transcrições, PDFs, textos) ou notas para começar a base de conhecimento.') }}</p>
   {% endif %}
   <p class="muted small">
     {% if status.configured_model %}
-    Embeddings configurados: <code>{{ status.configured_model }}</code>{% if status.embedding_model %} · no índice: <code>{{ status.embedding_model }}</code>{% endif %}.
+    {{ t('Embeddings configurados:') }} <code>{{ status.configured_model }}</code>{% if status.embedding_model %} · {{ t('no índice:') }} <code>{{ status.embedding_model }}</code>{% endif %}.
     {% else %}
-    Busca lexical (BM25), sem dependências extras. Para busca semântica, instale o extra <code>embeddings</code> e configure <code>ULTRAPRENDIZADO_EMBEDDING_PROVIDER=local</code>.
+    {{ t('Busca lexical (BM25), sem dependências extras. Para busca semântica, instale o extra') }} <code>embeddings</code> {{ t('e configure') }} <code>ULTRAPRENDIZADO_EMBEDDING_PROVIDER=local</code>.
     {% endif %}
-    {% if knowledge_in_llm %}A base é usada como apoio opcional ao gerar guias, avaliar respostas e responder consultas.{% else %}O uso automático da base nos prompts de IA está desativado (<code>KNOWLEDGE_IN_LLM=false</code>); a consulta com IA continua disponível na busca.{% endif %}
+    {% if knowledge_in_llm %}{{ t('A base é usada como apoio opcional ao gerar guias, avaliar respostas e responder consultas.') }}{% else %}{{ t('O uso automático da base nos prompts de IA está desativado') }} (<code>KNOWLEDGE_IN_LLM=false</code>); {{ t('a consulta com IA continua disponível na busca.') }}{% endif %}
   </p>
 </div>
 
 <section class="section">
   <div class="section-head">
-    <h2>Fontes ({{ status.sources_count }})</h2>
-    <a class="btn btn-sm btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/nova">+ Adicionar fonte</a>
+    <h2>{{ t('Fontes') }} ({{ status.sources_count }})</h2>
+    <a class="btn btn-sm btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/nova">+ {{ t('Adicionar fonte') }}</a>
   </div>
   {% if groups %}
   {% for section_label, fontes in groups %}
@@ -99,21 +99,21 @@
     <div class="card item-card doc-row">
       <div class="row-main">
         <div class="row-badges">
-          <span class="badge badge-type">{{ source_kind_labels[source.kind] }}</span>
+          <span class="badge badge-type">{{ t(source_kind_labels[source.kind]) }}</span>
           {% if source.order %}<span class="badge">#{{ source.order }}</span>{% endif %}
           {% if source.module_id %}<span class="badge badge-ok">{{ module_titles.get(source.module_id, source.module_id) }}</span>{% endif %}
           {% for tag in source.tags[:4] %}<span class="badge badge-tag">{{ tag }}</span>{% endfor %}
         </div>
         <h3 class="card-title"><a href="/cursos/{{ roadmap.id }}/conhecimento/fontes/{{ source.id }}">{{ source.title }}</a></h3>
         <div class="muted small">
-          {{ source.id }} · {{ source.char_count }} caracteres
-          {% if source.filename_original %} · arquivo <code>{{ source.filename_original }}</code>{% endif %}
-          · atualizada em {{ source.updated_at|dt }}
-          {% if source.video_url %} · <a href="{{ source.video_url }}" target="_blank" rel="noopener noreferrer">vídeo da aula ↗</a>{% endif %}
+          {{ source.id }} · {{ t('{count} caracteres', count=source.char_count) }}
+          {% if source.filename_original %} · {{ t('arquivo') }} <code>{{ source.filename_original }}</code>{% endif %}
+          · {{ t('atualizada em') }} {{ source.updated_at|dt }}
+          {% if source.video_url %} · <a href="{{ source.video_url }}" target="_blank" rel="noopener noreferrer">{{ t('vídeo da aula ↗') }}</a>{% endif %}
         </div>
       </div>
       <div class="row-action">
-        <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/{{ source.id }}">Abrir</a>
+        <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/{{ source.id }}">{{ t('Abrir') }}</a>
       </div>
     </div>
     {% endfor %}
@@ -121,19 +121,19 @@
   {% endfor %}
   {% else %}
   <div class="card empty-state">
-    <strong>Nenhuma fonte adicionada ainda.</strong>
-    <span class="muted">Adicione transcrições de aula (SRT/VTT), materiais de apoio em PDF, textos ou notas. Cada arquivo novo é indexado de forma incremental.</span>
-    <div class="actions"><a class="btn btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/nova">Adicionar primeira fonte</a></div>
+    <strong>{{ t('Nenhuma fonte adicionada ainda.') }}</strong>
+    <span class="muted">{{ t('Adicione transcrições de aula (SRT/VTT), materiais de apoio em PDF, textos ou notas. Cada arquivo novo é indexado de forma incremental.') }}</span>
+    <div class="actions"><a class="btn btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/fontes/nova">{{ t('Adicionar primeira fonte') }}</a></div>
   </div>
   {% endif %}
 </section>
 
 <section class="section">
   <div class="section-head">
-    <h2>Caderno ({{ status.notes_count }})</h2>
+    <h2>{{ t('Caderno') }} ({{ status.notes_count }})</h2>
     <div class="actions inline-actions">
-      <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/caderno">Ver todas</a>
-      <a class="btn btn-sm btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/caderno/nova">+ Nova nota</a>
+      <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/caderno">{{ t('Ver todas') }}</a>
+      <a class="btn btn-sm btn-primary" href="/cursos/{{ roadmap.id }}/conhecimento/caderno/nova">+ {{ t('Nova nota') }}</a>
     </div>
   </div>
   {% if notes %}
@@ -141,35 +141,35 @@
     {% for note in notes %}
     <div class="card">
       <div class="row-badges">
-        <span class="badge badge-type">{{ note_kind_labels[note.kind] }}</span>
+        <span class="badge badge-type">{{ t(note_kind_labels[note.kind]) }}</span>
         {% for tag in note.tags[:4] %}<span class="badge badge-tag">{{ tag }}</span>{% endfor %}
       </div>
       <h3 class="card-title"><a href="/cursos/{{ roadmap.id }}/conhecimento/caderno/{{ note.id }}">{{ note.title }}</a></h3>
       <p class="muted small">{{ note.body|striptags|truncate(140, True, '…') }}</p>
-      <span class="muted small">Atualizada em {{ note.updated_at|dt }}</span>
+      <span class="muted small">{{ t('Atualizada em') }} {{ note.updated_at|dt }}</span>
     </div>
     {% endfor %}
   </div>
   {% else %}
   <div class="card empty-state">
-    <strong>Nenhuma nota no caderno.</strong>
-    <span class="muted">Use as notas para resumos, conceitos, dúvidas, mnemônicos e insights. Elas ficam em Markdown no disco e também entram na busca.</span>
+    <strong>{{ t('Nenhuma nota no caderno.') }}</strong>
+    <span class="muted">{{ t('Use as notas para resumos, conceitos, dúvidas, mnemônicos e insights. Elas ficam em Markdown no disco e também entram na busca.') }}</span>
   </div>
   {% endif %}
 </section>
 
 {% if consultas %}
 <section class="section">
-  <div class="section-head"><h2>Consultas recentes</h2></div>
+  <div class="section-head"><h2>{{ t('Consultas recentes') }}</h2></div>
   <div class="list">
     {% for consulta in consultas %}
     <div class="card item-card doc-row">
       <div class="row-main">
-        <div class="row-badges"><span class="badge badge-type">Consulta</span><span class="muted small">{{ consulta.ts|dt }} · modo {{ consulta.mode_used }}</span></div>
+        <div class="row-badges"><span class="badge badge-type">{{ t('Consulta') }}</span><span class="muted small">{{ consulta.ts|dt }} · {{ t('modo') }} {{ consulta.mode_used }}</span></div>
         <div class="row-title">{{ consulta.question }}</div>
       </div>
       <div class="row-action">
-        <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/busca?consulta={{ consulta.id }}">Ver resposta</a>
+        <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/conhecimento/busca?consulta={{ consulta.id }}">{{ t('Ver resposta') }}</a>
       </div>
     </div>
     {% endfor %}

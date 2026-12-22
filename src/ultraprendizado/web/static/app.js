@@ -1,7 +1,19 @@
 /* ultraprendizado — interações leves: copiar prompt (tarefas), cronômetro da sessão,
-   atalhos de alternativas e cronômetro regressivo do simulado. */
+   atalhos de alternativas, seletor de idioma, campos por provedor, confirmação de
+   exclusão, mensagens de andamento de IA e cronômetro regressivo do simulado. */
 (function () {
   "use strict";
+
+  var body = document.body;
+  function bodyMsg(name, fallback) {
+    return (body && body.getAttribute(name)) || fallback;
+  }
+  function normalizeText(value) {
+    return String(value || "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+  }
 
   function pad(n) {
     return String(n).padStart(2, "0");
@@ -14,6 +26,88 @@
     var sec = s % 60;
     return h > 0 ? h + ":" + pad(m) + ":" + pad(sec) : pad(m) + ":" + pad(sec);
   }
+
+  // --- Seletor de idioma ---------------------------------------------------
+  document.querySelectorAll("[data-auto-submit]").forEach(function (field) {
+    field.addEventListener("change", function () {
+      if (field.form) field.form.submit();
+    });
+  });
+
+  // --- Campos de configurações conforme o provedor de IA -------------------
+  var providerSelect = document.querySelector("[data-provider-select]");
+  function syncProviderFields() {
+    if (!providerSelect) return;
+    var provider = providerSelect.value;
+    document.querySelectorAll("[data-provider-panel]").forEach(function (panel) {
+      panel.hidden = panel.getAttribute("data-provider-panel") !== provider;
+    });
+    document.querySelectorAll("[data-provider-group]").forEach(function (group) {
+      var allowed = (group.getAttribute("data-provider-group") || "").split(/\s+/);
+      var active = allowed.indexOf(provider) !== -1;
+      group.hidden = !active;
+      group.querySelectorAll("input, select, textarea, button").forEach(function (field) {
+        if (field === providerSelect) return;
+        field.disabled = !active;
+      });
+    });
+    document.querySelectorAll("[data-required-for]").forEach(function (field) {
+      var requiredFor = (field.getAttribute("data-required-for") || "").split(/\s+/);
+      field.required = requiredFor.indexOf(provider) !== -1;
+    });
+  }
+  if (providerSelect) {
+    providerSelect.addEventListener("change", syncProviderFields);
+    syncProviderFields();
+  }
+
+  // --- Confirmação de exclusão de curso (título exato) ---------------------
+  var deleteForm = document.querySelector("[data-delete-form]");
+  if (deleteForm) {
+    var confirmInput = deleteForm.querySelector("[data-course-title]");
+    var deleteSubmit = deleteForm.querySelector("[data-delete-submit]");
+    if (confirmInput && deleteSubmit) {
+      var expectedTitle = normalizeText(confirmInput.getAttribute("data-course-title"));
+      var syncDeleteButton = function () {
+        var typed = normalizeText(confirmInput.value);
+        deleteSubmit.disabled = !typed || typed !== expectedTitle;
+      };
+      confirmInput.addEventListener("input", syncDeleteButton);
+      syncDeleteButton();
+    }
+  }
+
+  // --- Mensagens de andamento nas chamadas ao modelo -----------------------
+  var progressOverlay = document.getElementById("progress-overlay");
+  var progressText = progressOverlay ? progressOverlay.querySelector("[data-progress-text]") : null;
+  function clearProgress() {
+    if (progressOverlay) progressOverlay.hidden = true;
+    document.body.classList.remove("has-progress");
+    document.querySelectorAll("form[data-submitting]").forEach(function (form) {
+      delete form.dataset.submitting;
+      form.classList.remove("is-submitting");
+    });
+  }
+  document.querySelectorAll("form").forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+      if (form.dataset.submitting === "1") {
+        event.preventDefault();
+        return;
+      }
+      var submitter = event.submitter || null;
+      var message =
+        (submitter && submitter.getAttribute("data-progress")) || form.getAttribute("data-progress");
+      if (!message) return;
+      form.dataset.submitting = "1";
+      form.classList.add("is-submitting");
+      if (progressOverlay && progressText) {
+        progressText.textContent = message;
+        progressOverlay.hidden = false;
+      }
+      document.body.classList.add("has-progress");
+    });
+  });
+  window.addEventListener("pageshow", clearProgress);
 
   // --- Copiar prompt ------------------------------------------------------
   function copyText(text) {
@@ -47,12 +141,12 @@
       var original = button.textContent;
       copyText(value)
         .then(function () {
-          button.textContent = "Copiado!";
+          button.textContent = bodyMsg("data-msg-copied", "Copiado!");
         })
         .catch(function () {
           target.focus();
           target.select();
-          button.textContent = "Selecione e copie (Ctrl+C)";
+          button.textContent = bodyMsg("data-msg-copy-fallback", "Selecione e copie (Ctrl+C)");
         })
         .finally(function () {
           setTimeout(function () {
@@ -121,7 +215,10 @@
   if (examForm) {
     examForm.addEventListener("submit", function (event) {
       if (autoSubmitting) return;
-      var message = "Entregar o simulado agora? Questões em branco contam como erro na nota.";
+      var message = bodyMsg(
+        "data-msg-exam-confirm",
+        "Entregar o simulado agora? Questões em branco contam como erro na nota."
+      );
       if (!window.confirm(message)) {
         event.preventDefault();
       }

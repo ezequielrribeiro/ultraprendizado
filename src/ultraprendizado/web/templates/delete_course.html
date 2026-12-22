@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ t('Excluir curso') }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}">← {{ roadmap.title }}</a></div>
+
+<div class="page-head">
+  <div>
+    <h1>{{ t('Excluir curso') }}</h1>
+    <p class="muted">{{ t('Esta ação é irreversível e não pode ser desfeita.') }}</p>
+  </div>
+</div>
+
+<div class="card danger-card">
+  <div class="flash flash-error" role="alert">
+    <strong>{{ t('Atenção: exclusão definitiva.') }}</strong>
+    {{ t('Todos os arquivos deste curso serão apagados do disco, incluindo módulos, itens, histórico, simulados e a base de conhecimento. Faça um backup antes se precisar guardar algo.') }}
+  </div>
+  <h2>{{ roadmap.title }}</h2>
+  <ul class="plain-list">
+    <li>{{ t('{count} módulo(s)', count=module_count) }}</li>
+    <li>{{ t('{count} item(ns) de estudo', count=item_count) }}</li>
+    <li>{{ t('{count} registro(s) no histórico', count=attempts_count) }}</li>
+    <li>{{ t('{count} simulado(s)', count=simulados_count) }}</li>
+    <li>{{ t('Base de conhecimento do curso (fontes, notas e índice)') }}</li>
+  </ul>
+
+  <form method="post" action="/cursos/{{ roadmap.id }}/excluir" data-delete-form>
+    <div class="field">
+      <label for="confirm_title">{{ t('Digite o título exato do curso para confirmar:') }}</label>
+      <input type="text" id="confirm_title" name="confirm_title" required autocomplete="off"
+             placeholder="{{ roadmap.title }}" data-course-title="{{ roadmap.title }}">
+      <small class="muted">{{ t('O botão de exclusão é habilitado somente quando o título coincide.') }}</small>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-danger" type="submit" data-delete-submit disabled>{{ t('Excluir definitivamente') }}</button>
+      <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}">{{ t('Cancelar') }}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

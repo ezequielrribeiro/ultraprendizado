@@ -106,10 +106,11 @@ class TaskService:
         *,
         course_id: str | None = None,
         module_id: str | None = None,
+        locale: str | None = None,
     ) -> TaskRunResult:
         """Gera o prompt e tenta executar inline; se não der, cria uma tarefa para colar a resposta."""
         kind = TaskKind(kind)
-        prompt = build_prompt(kind, payload)
+        prompt = build_prompt(kind, payload, locale=locale)
         provider = self.provider
         if provider is None or provider.name == "manual":
             notice = self.provider_error if provider is None else None

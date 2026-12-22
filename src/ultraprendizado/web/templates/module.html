@@ -7,13 +7,13 @@
   <div>
     <h1>{{ meta.title }}</h1>
     <div class="row-badges">
-      <span class="badge badge-priority badge-{{ meta.priority.value|lower }}">Prioridade {{ meta.priority.value }}</span>
-      <span class="badge badge-status-{{ progress.status.value }}">{{ module_status_labels[progress.status] }}</span>
-      <span class="muted small">{{ progress.items_done }}/{{ progress.items_total }} itens concluídos · domínio {{ progress.mastery|pct }} · cobertura {{ progress.coverage|pct }}</span>
+      <span class="badge badge-priority badge-{{ meta.priority.value|lower }}">{{ t('Prioridade') }} {{ meta.priority.value }}</span>
+      <span class="badge badge-status-{{ progress.status.value }}">{{ t(module_status_labels[progress.status]) }}</span>
+      <span class="muted small">{{ t('{done}/{total} itens concluídos · domínio {mastery} · cobertura {coverage}', done=progress.items_done, total=progress.items_total, mastery=(progress.mastery|pct), coverage=(progress.coverage|pct)) }}</span>
     </div>
   </div>
   <div class="actions">
-    <a class="btn btn-primary" href="/sessao/{{ roadmap.id }}/{{ meta.id }}">Estudar agora</a>
+    <a class="btn btn-primary" href="/sessao/{{ roadmap.id }}/{{ meta.id }}">{{ t('Estudar agora') }}</a>
   </div>
 </div>
 
@@ -21,8 +21,8 @@
   <div class="col-main">
     <section class="section">
       <div class="section-head">
-        <h2>Itens de estudo</h2>
-        <span class="muted small">{{ item_views|length }} item(ns) · {{ progress.due_count }} vencido(s)</span>
+        <h2>{{ t('Itens de estudo') }}</h2>
+        <span class="muted small">{{ t('{items} item(ns) · {due} vencido(s)', items=item_views|length, due=progress.due_count) }}</span>
       </div>
       {% if item_views %}
       <div class="list">
@@ -31,36 +31,36 @@
         <div class="card item-card">
           <div class="row-main">
             <div class="row-badges">
-              <span class="badge badge-type">{{ item_type_labels[item.type] }}</span>
+              <span class="badge badge-type">{{ t(item_type_labels[item.type]) }}</span>
               <span class="muted small">{{ item.id }}</span>
               <span class="badge badge-state-{{ view.state[1] }}">{{ view.state[0] }}</span>
               {% for tag in item.tags[:4] %}<span class="badge badge-tag">{{ tag }}</span>{% endfor %}
             </div>
             <div class="item-prompt">{{ item.prompt|truncate(200, True, '…') }}</div>
             <div class="muted small">
-              Tentativas: {{ item.attempts }}
-              {% if item.avg_time_seconds is not none %} · tempo médio {{ item.avg_time_seconds|duration }}{% endif %}
-              {% if item.srs.reps > 0 %} · rep {{ item.srs.reps }} · intervalo {{ item.srs.interval_days }}d{% endif %}
-              {% if item.srs.due_date %} · próxima revisão {{ item.srs.due_date|datebr }}{% endif %}
-              {% if item.last_error_type.value != 'none' %} · último erro: {{ error_labels[item.last_error_type.value] }}{% endif %}
+              {{ t('Tentativas:') }} {{ item.attempts }}
+              {% if item.avg_time_seconds is not none %} · {{ t('tempo médio') }} {{ item.avg_time_seconds|duration }}{% endif %}
+              {% if item.srs.reps > 0 %} · {{ t('rep') }} {{ item.srs.reps }} · {{ t('intervalo') }} {{ item.srs.interval_days }}d{% endif %}
+              {% if item.srs.due_date %} · {{ t('próxima revisão') }} {{ item.srs.due_date|datebr }}{% endif %}
+              {% if item.last_error_type.value != 'none' %} · {{ t('último erro:') }} {{ t(error_labels[item.last_error_type.value]) }}{% endif %}
             </div>
           </div>
           <div class="row-action">
-            <a class="btn btn-sm" href="/sessao/{{ roadmap.id }}/{{ meta.id }}?item={{ item.id }}">Praticar</a>
+            <a class="btn btn-sm" href="/sessao/{{ roadmap.id }}/{{ meta.id }}?item={{ item.id }}">{{ t('Praticar') }}</a>
           </div>
         </div>
         {% endfor %}
       </div>
       {% else %}
-      <div class="card empty-state"><strong>Este módulo não tem itens.</strong><span class="muted">Edite o itens.json do módulo ou crie um novo curso.</span></div>
+      <div class="card empty-state"><strong>{{ t('Este módulo não tem itens.') }}</strong><span class="muted">{{ t('Edite o itens.json do módulo ou crie um novo curso.') }}</span></div>
       {% endif %}
     </section>
 
     {% if roadmap.mode.value == 'exam' %}
     <section class="section">
-      <div class="section-head"><h2>Caderno de erros</h2></div>
+      <div class="section-head"><h2>{{ t('Caderno de erros') }}</h2></div>
       <div class="card markdown">
-        {% if erros %}{{ erros|markdown }}{% else %}<p class="muted">Nenhum erro classificado ainda. Ao errar uma questão e classificar o motivo, o registro aparece aqui automaticamente.</p>{% endif %}
+        {% if erros %}{{ erros|markdown }}{% else %}<p class="muted">{{ t('Nenhum erro classificado ainda. Ao errar uma questão e classificar o motivo, o registro aparece aqui automaticamente.') }}</p>{% endif %}
       </div>
     </section>
     {% endif %}
@@ -68,35 +68,35 @@
 
   <aside class="col-side">
     <section class="section">
-      <div class="section-head"><h2>Guia enxuto</h2></div>
+      <div class="section-head"><h2>{{ t('Guia enxuto') }}</h2></div>
       <div class="card">
         {% if guide %}
         <div class="markdown">{{ guide|markdown }}</div>
         {% if guide_sources %}
         <div class="info-box kb-provenance">
-          <strong>Gerado com apoio da base de conhecimento:</strong>
+          <strong>{{ t('Gerado com apoio da base de conhecimento:') }}</strong>
           <ul class="plain-list small tight-list">
             {% for fonte in guide_sources %}<li><strong>[{{ fonte.ref }}]</strong> {{ fonte.citation }}</li>{% endfor %}
           </ul>
         </div>
         {% endif %}
-        <form method="post" action="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}/guia" class="form-actions">
+        <form method="post" action="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}/guia" class="form-actions"{% if ai_available %} data-progress="{{ t('Geração do guia enxuto em andamento, aguarde...') }}"{% endif %}>
           {% if kb_available and knowledge_in_llm %}
-          <label class="check-inline"><input type="checkbox" name="usar_conhecimento" value="1" checked> Usar base de conhecimento</label>
+          <label class="check-inline"><input type="checkbox" name="usar_conhecimento" value="1" checked> {{ t('Usar base de conhecimento') }}</label>
           {% endif %}
-          <button class="btn btn-sm btn-ghost" type="submit">Regerar guia enxuto</button>
+          <button class="btn btn-sm btn-ghost" type="submit">{{ t('Regerar guia enxuto') }}</button>
         </form>
         {% else %}
-        <p class="muted">Ainda não há guia para este módulo. O guia traz só o essencial para destravar a prática, sem entregar as respostas dos itens.</p>
-        <form method="post" action="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}/guia">
+        <p class="muted">{{ t('Ainda não há guia para este módulo. O guia traz só o essencial para destravar a prática, sem entregar as respostas dos itens.') }}</p>
+        <form method="post" action="/cursos/{{ roadmap.id }}/modulos/{{ meta.id }}/guia"{% if ai_available %} data-progress="{{ t('Geração do guia enxuto em andamento, aguarde...') }}"{% endif %}>
           {% if kb_available and knowledge_in_llm %}
-          <label class="check-inline"><input type="checkbox" name="usar_conhecimento" value="1" checked> Usar base de conhecimento (trechos das fontes e notas)</label>
+          <label class="check-inline"><input type="checkbox" name="usar_conhecimento" value="1" checked> {{ t('Usar base de conhecimento (trechos das fontes e notas)') }}</label>
           {% elif not kb_available %}
-          <p class="muted small">Dica: adicione fontes em <a href="/cursos/{{ roadmap.id }}/conhecimento">Conhecimento</a> para o guia usar o material do curso.</p>
+          <p class="muted small">{{ t('Dica: adicione fontes em') }} <a href="/cursos/{{ roadmap.id }}/conhecimento">{{ t('Conhecimento') }}</a> {{ t('para o guia usar o material do curso.') }}</p>
           {% endif %}
-          <button class="btn btn-primary" type="submit">{% if ai_available %}Gerar guia com IA{% else %}Gerar prompt do guia{% endif %}</button>
+          <button class="btn btn-primary" type="submit">{% if ai_available %}{{ t('Gerar guia com IA') }}{% else %}{{ t('Gerar prompt do guia') }}{% endif %}</button>
         </form>
-        {% if not ai_available %}<p class="muted small">Você receberá um prompt para copiar e colar a resposta JSON da sua IA.</p>{% endif %}
+        {% if not ai_available %}<p class="muted small">{{ t('Você receberá um prompt para copiar e colar a resposta JSON da sua IA.') }}</p>{% endif %}
         {% endif %}
       </div>
     </section>

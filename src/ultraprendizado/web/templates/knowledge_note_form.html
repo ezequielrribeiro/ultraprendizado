@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}{% if note_id %}Nota {{ note_id }}{% else %}Nova nota{% endif %} · {{ roadmap.title }}{% endblock %}
+{% block title %}{% if note_id %}{{ t('Nota') }} {{ note_id }}{% else %}{{ t('Nova nota') }}{% endif %} · {{ roadmap.title }}{% endblock %}
 {% block content %}
-<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/conhecimento/caderno">← Caderno de notas</a></div>
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/conhecimento/caderno">← {{ t('Caderno de notas') }}</a></div>
 
 <div class="page-head">
   <div>
-    <h1>{% if note_id %}Nota {{ note_id }}{% else %}Nova nota{% endif %}</h1>
-    <p class="muted">Arquivo Markdown com frontmatter em <code>conhecimento/caderno/</code>. Ao salvar, a nota é reindexada automaticamente.</p>
+    <h1>{% if note_id %}{{ t('Nota') }} {{ note_id }}{% else %}{{ t('Nova nota') }}{% endif %}</h1>
+    <p class="muted">{{ t('Arquivo Markdown com frontmatter em') }} <code>conhecimento/caderno/</code>. {{ t('Ao salvar, a nota é reindexada automaticamente.') }}</p>
   </div>
   <div class="actions">
-    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento">Voltar à base</a>
+    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento">{{ t('Voltar à base') }}</a>
   </div>
 </div>
 
@@ -19,60 +19,60 @@
   <div class="form-grid">
     <div class="field-row">
       <div class="field" style="grid-column: span 2;">
-        <label for="title">Título</label>
-        <input type="text" id="title" name="title" maxlength="160" value="{{ form.title }}" required placeholder="Ex.: Lambda vs EC2 — quando usar cada um">
+        <label for="title">{{ t('Título') }}</label>
+        <input type="text" id="title" name="title" maxlength="160" value="{{ form.title }}" required placeholder="{{ t('Ex.: Lambda vs EC2 — quando usar cada um') }}">
       </div>
       <div class="field">
-        <label for="kind">Tipo</label>
+        <label for="kind">{{ t('Tipo') }}</label>
         <select id="kind" name="kind">
           {% for kind_option in note_kinds %}
-          <option value="{{ kind_option.value }}" {% if form.kind == kind_option.value %}selected{% endif %}>{{ note_kind_labels[kind_option] }}</option>
+          <option value="{{ kind_option.value }}" {% if form.kind == kind_option.value %}selected{% endif %}>{{ t(note_kind_labels[kind_option]) }}</option>
           {% endfor %}
         </select>
       </div>
     </div>
 
     <div class="field">
-      <label for="body">Conteúdo (Markdown)</label>
-      <textarea id="body" name="body" rows="16" class="note-body" placeholder="Escreva sua nota em Markdown...">{{ form.body }}</textarea>
-      <small class="muted">Use headings (<code>## Seção</code>) para organizar: eles viram metadados de citação na busca.</small>
+      <label for="body">{{ t('Conteúdo (Markdown)') }}</label>
+      <textarea id="body" name="body" rows="16" class="note-body" placeholder="{{ t('Escreva sua nota em Markdown...') }}">{{ form.body }}</textarea>
+      <small class="muted">{{ t('Use headings') }} (<code>## Seção</code>) {{ t('para organizar: eles viram metadados de citação na busca.') }}</small>
     </div>
 
     <div class="field-row">
       <div class="field">
-        <label for="tags">Tags</label>
-        <input type="text" id="tags" name="tags" value="{{ form.tags }}" placeholder="aws, computação, prova">
-        <small class="muted">Separe por vírgula.</small>
+        <label for="tags">{{ t('Tags') }}</label>
+        <input type="text" id="tags" name="tags" value="{{ form.tags }}" placeholder="{{ t('aws, computação, prova') }}">
+        <small class="muted">{{ t('Separe por vírgula.') }}</small>
       </div>
       <div class="field">
-        <label for="related">Notas relacionadas (IDs)</label>
+        <label for="related">{{ t('Notas relacionadas (IDs)') }}</label>
         <input type="text" id="related" name="related" value="{{ form.related }}" list="notes-list" placeholder="nt-0001, nt-0002">
         <datalist id="notes-list">
           {% for other in all_notes %}<option value="{{ other.id }}">{{ other.title }}</option>{% endfor %}
         </datalist>
-        <small class="muted">Opcional. Somente IDs existentes.</small>
+        <small class="muted">{{ t('Opcional. Somente IDs existentes.') }}</small>
       </div>
       <div class="field">
-        <label for="sources">Fontes relacionadas (IDs)</label>
+        <label for="sources">{{ t('Fontes relacionadas (IDs)') }}</label>
         <input type="text" id="sources" name="sources" value="{{ form.sources }}" list="sources-list" placeholder="src-0001">
         <datalist id="sources-list">
           {% for source in sources %}<option value="{{ source.id }}">{{ source.title }}</option>{% endfor %}
         </datalist>
-        <small class="muted">Opcional. Somente IDs existentes.</small>
+        <small class="muted">{{ t('Opcional. Somente IDs existentes.') }}</small>
       </div>
     </div>
   </div>
 
   <div class="form-actions">
-    <button class="btn btn-primary btn-lg" type="submit">{% if note_id %}Salvar nota{% else %}Criar nota{% endif %}</button>
-    <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}/conhecimento/caderno">Cancelar</a>
+    <button class="btn btn-primary btn-lg" type="submit">{% if note_id %}{{ t('Salvar nota') }}{% else %}{{ t('Criar nota') }}{% endif %}</button>
+    <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}/conhecimento/caderno">{{ t('Cancelar') }}</a>
   </div>
 </form>
 
 {% if note_id %}
 <form id="delete-note-form" method="post" action="/cursos/{{ roadmap.id }}/conhecimento/caderno/{{ note_id }}/remover" class="actions"></form>
 <div class="actions">
-  <button class="btn btn-danger" type="submit" form="delete-note-form" data-confirm="Remover a nota {{ note_id }}? O arquivo será apagado do caderno e do índice.">Remover nota</button>
+  <button class="btn btn-danger" type="submit" form="delete-note-form" data-confirm="{{ t('Remover a nota {id}? O arquivo será apagado do caderno e do índice.', id=note_id) }}">{{ t('Remover nota') }}</button>
 </div>
 {% endif %}
 {% endblock %}

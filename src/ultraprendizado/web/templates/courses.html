@@ -1,20 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Cursos{% endblock %}
+{% block title %}{{ t('Cursos') }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Cursos</h1>
-    <p class="muted">Seus cursos e exames, com progresso derivado dos arquivos locais.</p>
+    <h1>{{ t('Cursos') }}</h1>
+    <p class="muted">{{ t('Seus cursos e exames, com progresso derivado dos arquivos locais.') }}</p>
   </div>
   <div class="actions">
-    <a class="btn btn-primary" href="/novo">+ Novo curso</a>
+    <a class="btn btn-primary" href="/novo">+ {{ t('Novo curso') }}</a>
   </div>
 </div>
 
 {% if not entries %}
 <div class="card empty-state">
-  <strong>Você ainda não tem cursos.</strong>
-  <span class="muted">Crie um curso a partir de um tema, de um edital ou de um material — <a href="/novo">começar agora</a>.</span>
+  <strong>{{ t('Você ainda não tem cursos.') }}</strong>
+  <span class="muted">{{ t('Crie um curso a partir de um tema, de um edital ou de um material —') }} <a href="/novo">{{ t('começar agora') }}</a>.</span>
 </div>
 {% else %}
 <div class="grid grid-2">
@@ -22,41 +22,42 @@
   {% if entry.roadmap is none %}
   <div class="card card-error">
     <h3 class="card-title">{{ entry.course_id }}</h3>
-    <p class="small">Não foi possível ler este curso: {{ entry.error }}</p>
-    <p class="muted small">Corrija o arquivo JSON manualmente ou restaure um backup.</p>
+    <p class="small">{{ t('Não foi possível ler este curso:') }} {{ entry.error }}</p>
+    <p class="muted small">{{ t('Corrija o arquivo JSON manualmente ou restaure um backup.') }}</p>
   </div>
   {% else %}
   {% set roadmap = entry.roadmap %}
   {% set progress = entry.progress %}
   <div class="card course-card {% if roadmap.status.value == 'archived' %}card-archived{% endif %}">
     <div class="row-badges">
-      <span class="badge badge-mode badge-mode-{{ roadmap.mode.value }}">{{ mode_short[roadmap.mode] }}</span>
-      {% if roadmap.status.value == 'archived' %}<span class="badge">Arquivado</span>{% endif %}
-      {% if progress and progress.due_count > 0 %}<span class="badge badge-due">{{ progress.due_count }} vencido(s)</span>{% endif %}
+      <span class="badge badge-mode badge-mode-{{ roadmap.mode.value }}">{{ t(mode_short[roadmap.mode]) }}</span>
+      {% if roadmap.status.value == 'archived' %}<span class="badge">{{ t('Arquivado') }}</span>{% endif %}
+      {% if progress and progress.due_count > 0 %}<span class="badge badge-due">{{ t('{count} vencido(s)', count=progress.due_count) }}</span>{% endif %}
     </div>
     <h3 class="card-title"><a href="/cursos/{{ roadmap.id }}">{{ roadmap.title }}</a></h3>
     {% if roadmap.anchor %}<p class="muted small">{{ roadmap.anchor }}</p>{% endif %}
     {% if progress %}
     <div class="metric-line">
-      <span>{{ progress.readiness_label }}: <strong>{{ progress.readiness|pct }}</strong></span>
-      <span>Cobertura: <strong>{{ progress.coverage|pct }}</strong></span>
-      <span>{{ progress.items_total }} itens</span>
+      <span>{{ t(progress.readiness_label) }}: <strong>{{ progress.readiness|pct }}</strong></span>
+      <span>{{ t('Cobertura:') }} <strong>{{ progress.coverage|pct }}</strong></span>
+      <span>{{ t('{count} itens', count=progress.items_total) }}</span>
     </div>
     <div class="progress"><span style="width: {{ (progress.readiness * 100)|round(0) }}%"></span></div>
     {% else %}
-    <p class="small">Não foi possível calcular o progresso: {{ entry.error }}</p>
+    <p class="small">{{ t('Não foi possível calcular o progresso:') }} {{ entry.error }}</p>
     {% endif %}
     <div class="actions">
-      <a class="btn btn-primary" href="/cursos/{{ roadmap.id }}">Abrir curso</a>
+      <a class="btn btn-primary" href="/cursos/{{ roadmap.id }}">{{ t('Abrir curso') }}</a>
       <form method="post" action="/cursos/{{ roadmap.id }}/status" class="inline-form">
         {% if roadmap.status.value == 'archived' %}
         <input type="hidden" name="status" value="active">
-        <button class="btn btn-sm" type="submit">Reativar</button>
+        <button class="btn btn-sm" type="submit">{{ t('Reativar') }}</button>
         {% else %}
         <input type="hidden" name="status" value="archived">
-        <button class="btn btn-sm btn-ghost" type="submit">Arquivar</button>
+        <button class="btn btn-sm btn-ghost" type="submit">{{ t('Arquivar') }}</button>
         {% endif %}
       </form>
+      <a class="btn btn-sm btn-danger-ghost" href="/cursos/{{ roadmap.id }}/excluir">{{ t('Excluir') }}</a>
     </div>
   </div>
   {% endif %}

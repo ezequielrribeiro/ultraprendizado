@@ -1,46 +1,46 @@
 {% extends "base.html" %}
 {% block title %}{{ kind_title }}{% endblock %}
 {% block content %}
-<div class="breadcrumb"><a href="{{ back_url }}">← Voltar</a></div>
+<div class="breadcrumb"><a href="{{ back_url }}">← {{ t('Voltar') }}</a></div>
 
 <div class="page-head">
   <div>
     <h1>{{ kind_title }}</h1>
-    <p class="muted">Tarefa {{ kind_label }} · criada em {{ task.created_at|dt }} · origem: {{ 'chamada automática à IA' if task.source == 'api' else 'modo manual' }}</p>
+    <p class="muted">{{ t('Tarefa') }} {{ kind_label }} · {{ t('criada em') }} {{ task.created_at|dt }} · {{ t('origem:') }} {{ t('chamada automática à IA') if task.source == 'api' else t('modo manual') }}</p>
   </div>
 </div>
 
 {% if task.error %}
 <div class="flash flash-warning" role="alert">
   {{ task.error }}
-  {% if task.source == 'api' %}A resposta automática não pôde ser usada; siga com o modo manual abaixo.{% endif %}
+  {% if task.source == 'api' %}{{ t('A resposta automática não pôde ser usada; siga com o modo manual abaixo.') }}{% endif %}
 </div>
 {% endif %}
 {% if form_error %}<div class="flash flash-error" role="alert">{{ form_error }}</div>{% endif %}
 {% if material_truncated %}
-<div class="flash flash-info">Material extenso: o prompt usou os primeiros {{ material_chars }} caracteres (limite {{ max_material_chars }}). O texto completo extraído será salvo em <code>fonte.md</code> ao criar o curso.</div>
+<div class="flash flash-info">{{ t('Material extenso: o prompt usou os primeiros {chars} caracteres (limite {limit}). O texto completo extraído será salvo em', chars=material_chars, limit=max_material_chars) }} <code>fonte.md</code> {{ t('ao criar o curso.') }}</div>
 {% endif %}
 
 <div class="steps">
   <section class="card">
     <div class="section-head">
-      <h2>1. Copie o prompt</h2>
-      <button class="btn btn-sm" type="button" data-copy-target="#prompt-text">Copiar prompt</button>
+      <h2>{{ t('1. Copie o prompt') }}</h2>
+      <button class="btn btn-sm" type="button" data-copy-target="#prompt-text">{{ t('Copiar prompt') }}</button>
     </div>
-    <p class="muted small">Envie o prompt inteiro para a IA de sua preferência. Peça que a resposta seja apenas o JSON no formato indicado.</p>
+    <p class="muted small">{{ t('Envie o prompt inteiro para a IA de sua preferência. Peça que a resposta seja apenas o JSON no formato indicado.') }}</p>
     <textarea id="prompt-text" class="prompt-box" rows="14" readonly spellcheck="false">{{ task.prompt }}</textarea>
   </section>
 
   <section class="card">
-    <h2>2. Cole a resposta da IA</h2>
-    <p class="muted small">Cole o JSON retornado. Se vier com texto em volta ou cercas <code>```json</code>, o app tenta extrair o objeto. Se algo estiver inválido, mostramos o que corrigir sem apagar o que você colou.</p>
+    <h2>{{ t('2. Cole a resposta da IA') }}</h2>
+    <p class="muted small">{{ t('Cole o JSON retornado. Se vier com texto em volta ou cercas') }} <code>```json</code>, {{ t('o app tenta extrair o objeto. Se algo estiver inválido, mostramos o que corrigir sem apagar o que você colou.') }}</p>
     <form method="post" action="/tarefas/{{ task.id }}">
-      <label class="sr-only" for="response-text">Resposta da IA</label>
-      <textarea id="response-text" name="response_text" rows="12" required spellcheck="false" placeholder='Cole aqui o objeto JSON retornado pela IA...'>{{ response_text }}</textarea>
+      <label class="sr-only" for="response-text">{{ t('Resposta da IA') }}</label>
+      <textarea id="response-text" name="response_text" rows="12" required spellcheck="false" placeholder="{{ t('Cole aqui o objeto JSON retornado pela IA...') }}">{{ response_text }}</textarea>
       <div class="form-actions">
-        <button class="btn btn-primary" type="submit">Aplicar resposta</button>
-        <button class="btn btn-ghost" type="submit" form="discard-form">Descartar tarefa</button>
-        <a class="btn btn-ghost" href="{{ back_url }}">Voltar</a>
+        <button class="btn btn-primary" type="submit">{{ t('Aplicar resposta') }}</button>
+        <button class="btn btn-ghost" type="submit" form="discard-form">{{ t('Descartar tarefa') }}</button>
+        <a class="btn btn-ghost" href="{{ back_url }}">{{ t('Voltar') }}</a>
       </div>
     </form>
     <form id="discard-form" method="post" action="/tarefas/{{ task.id }}/descartar"></form>

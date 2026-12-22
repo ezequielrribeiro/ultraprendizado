@@ -7,6 +7,28 @@ projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+Versão de usabilidade e internacionalização: exclusão definitiva de cursos,
+interface e prompts em pt-BR/en-US, configurações reorganizadas por nível,
+orientação para materiais resumidos e mensagens de andamento nas chamadas à IA.
+
+### Adicionado
+
+- **Exclusão definitiva de cursos**: botão **Excluir curso** na página do curso e na lista de cursos, com página de confirmação que lista o que será apagado (módulos, itens, histórico, simulados e base de conhecimento) e exige digitar o título exato do curso; o servidor valida a confirmação, remove a pasta do curso e limpa tarefas pendentes associadas. Ação irreversível.
+- **Internacionalização (pt-BR e en-US)**: seletor de idioma no cabeçalho persistido em cookie (`ultraprendizado_lang`), negociação inicial por `Accept-Language` e fallback para `pt-BR`; todos os templates, rótulos, mensagens de validação, textos do `app.js` e formatos de data foram traduzidos. Os catálogos ficam em `src/ultraprendizado/web/locales/`.
+- **Prompts e respostas da IA no idioma selecionado**: os templates de prompt de curso, guia enxuto, avaliação e consulta à base passam a instruir o modelo a responder em inglês quando a interface está em `en-US`, mantendo inalteradas as chaves JSON e os valores persistidos de enum (`lacuna`, `pegadinha`, `atencao` etc.); em `pt-BR` o comportamento anterior foi preservado.
+- **Mensagens de andamento nas chamadas ao modelo**: overlay com spinner e texto específico ("Geração do blueprint em andamento, aguarde...", "Geração do guia enxuto em andamento, aguarde...", "Avaliação da resposta em andamento, aguarde...", "Respondendo à consulta com a base de conhecimento, aguarde...") exibido apenas quando há provedor de IA ativo, com bloqueio de duplo envio; no modo Manual Bridge não há overlay de requisição.
+- **Orientação no Novo curso**: a seção **Material de origem** agora explica que o ideal é um documento resumido (ementa, programa/cronograma ou edital resumido, apenas as partes de interesse), que documentos extensos são mais difíceis de interpretar e consomem mais tokens, e que materiais complementares devem ser adicionados depois na seção **Conhecimento** do curso.
+- Testes unitários e de integração para exclusão de cursos, catálogos i18n (paridade de chaves e placeholders), prompts em inglês, troca de idioma/negociação, nova tela de configurações, orientação de material e atributos de andamento.
+
+### Alterado
+
+- **Tela de configurações** dividida em **Configuração básica** (apenas **Provedor de IA**) e **Configurações avançadas** (Servidor, Ingestão de material e tarefas, Base de conhecimento, em seção recolhível).
+- Na configuração básica, os campos exibidos mudam conforme o provedor selecionado (`manual`, `gemini`, `openai_compat`, `ollama`), com textos explicativos para cada provedor e para cada configuração; campos ocultos não são enviados e têm os valores atuais preservados ao salvar (inclusive segredos).
+- Cabeçalho com seletor de idioma; rodapé e mensagens de confirmação do `app.js` traduzidos.
+- README atualizado com exclusão de cursos, idiomas e prompts, nova tela de configurações, orientação de material e mensagens de andamento.
+
 ## [0.2.0] - 2026-12-21
 
 Versão de configuração e distribuição: tela de configurações, instalador

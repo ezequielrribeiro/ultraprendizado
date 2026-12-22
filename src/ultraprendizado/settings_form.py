@@ -9,6 +9,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from .config import SECRET_ENV_ALIASES, Settings
+from .i18n import t
 
 SETTINGS_FIELD_NAMES: tuple[str, ...] = tuple(Settings.model_fields)
 SECRET_FIELDS: tuple[str, ...] = tuple(SECRET_ENV_ALIASES)
@@ -141,27 +142,36 @@ def parse_settings_form(form: Mapping[str, Any], current: Settings) -> tuple[Set
         for error in exc.errors():
             loc = error.get("loc") or ("configuração",)
             field = str(loc[0])
-            label = FIELD_LABELS.get(field, field)
-            errors.append(f"{label}: {error.get('msg', 'valor inválido')}")
+            label = t(FIELD_LABELS.get(field, field))
+            errors.append(f"{label}: {error.get('msg', t('valor inválido'))}")
         raise SettingsFormError(errors) from exc
 
     if not candidate.host.strip():
-        errors.append("Host: informe um endereço de escuta (ex.: 127.0.0.1).")
+        errors.append(t("Host: informe um endereço de escuta (ex.: 127.0.0.1)."))
     if not str(candidate.data_dir).strip():
-        errors.append("Pasta de dados: informe um caminho.")
+        errors.append(t("Pasta de dados: informe um caminho."))
     if not candidate.embedding_model.strip():
-        errors.append("Modelo de embeddings: informe um nome de modelo.")
+        errors.append(t("Modelo de embeddings: informe um nome de modelo."))
     if not candidate.embedding_device.strip():
-        errors.append("Dispositivo dos embeddings: informe um valor (ex.: cpu).")
+        errors.append(t("Dispositivo dos embeddings: informe um valor (ex.: cpu)."))
     for field, (minimum, maximum) in _INT_RANGES.items():
         value = getattr(candidate, field)
         if value < minimum or (maximum is not None and value > maximum):
-            upper = f" e {maximum}" if maximum is not None else ""
-            errors.append(f"{FIELD_LABELS.get(field, field)}: deve estar entre {minimum}{upper}.")
+            upper = t(" e {max}", max=maximum) if maximum is not None else ""
+            errors.append(
+                t(
+                    "{label}: deve estar entre {min}{upper}.",
+                    label=t(FIELD_LABELS.get(field, field)),
+                    min=minimum,
+                    upper=upper,
+                )
+            )
     if not 0 <= candidate.knowledge_chunk_overlap <= candidate.knowledge_chunk_size // 2:
-        errors.append("Sobreposição do chunk: não pode ser negativa e deve ser no máximo metade do tamanho do chunk.")
+        errors.append(
+            t("Sobreposição do chunk: não pode ser negativa e deve ser no máximo metade do tamanho do chunk.")
+        )
     if not 0 < candidate.llm_timeout_seconds <= 3600:
-        errors.append("Timeout da IA (s): deve ser maior que 0 e no máximo 3600.")
+        errors.append(t("Timeout da IA (s): deve ser maior que 0 e no máximo 3600."))
     if errors:
         raise SettingsFormError(errors)
 

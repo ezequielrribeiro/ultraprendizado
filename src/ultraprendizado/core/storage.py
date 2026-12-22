@@ -436,6 +436,26 @@ class Storage:
                 logger.warning("tarefa ignorada: %s", exc)
         return tasks
 
+    def delete_tasks_for_course(self, course_id: str) -> int:
+        """Remove tarefas pendentes associadas a um curso (payload ou campo course_id)."""
+        _validate(is_valid_course_id(course_id), "curso", course_id)
+        removed = 0
+        for path in list(self.tasks_dir.glob("*.json")):
+            if not is_valid_task_id(path.stem):
+                continue
+            try:
+                task = self._load_model(path, Task)
+            except DataCorruptionError:
+                continue
+            payload = task.payload if isinstance(task.payload, dict) else {}
+            if task.course_id == course_id or payload.get("course_id") == course_id:
+                try:
+                    path.unlink()
+                    removed += 1
+                except OSError:
+                    pass
+        return removed
+
     def cleanup_expired_tasks(self, ttl_days: int, now: datetime, kinds: tuple[TaskKind, ...] | None = None) -> int:
         removed = 0
         for path in self.tasks_dir.glob("*.json"):
@@ -475,6 +495,17 @@ class Storage:
     def remove_course_dir(self, course_id: str) -> None:
         directory = self.course_dir(course_id)
         if directory.exists():
+            shutil.rmtree(directory)
+
+    def delete_course(self, course_id: str) -> None:
+        """Exclui definitivamente a pasta de um curso (irreversível)."""
+        _validate(is_valid_course_id(course_id), "curso", course_id)
+        directory = self.course_dir(course_id)
+        if not directory.exists():
+            raise NotFoundError(f"curso não encontrado: {course_id}")
+        with self.lock(course_id):
+            if not directory.exists():
+                raise NotFoundError(f"curso não encontrado: {course_id}")
             shutil.rmtree(directory)
 
 

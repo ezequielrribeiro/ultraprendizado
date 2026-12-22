@@ -63,6 +63,18 @@ from .core.study import (
     format_objective_answer,
 )
 from .envfile import write_env_file
+from .i18n import (
+    DEFAULT_LOCALE,
+    LOCALE_COOKIE,
+    SUPPORTED_LOCALES,
+    current_locale,
+    normalize_locale,
+    reset_locale,
+    resolve_locale,
+    set_locale,
+    t,
+    translate,
+)
 from .llm.base import ProviderConfigError
 from .llm.parsing import ResponseFormatError
 from .llm.providers import build_provider
@@ -125,7 +137,7 @@ def _markdown(text: str | None) -> Markup:
     return Markup(md.render(text or ""))
 
 
-def _fmt_dt(value: Any, fmt: str = "%d/%m/%Y %H:%M") -> str:
+def _fmt_dt(value: Any, fmt: str | None = None) -> str:
     if value in (None, ""):
         return "—"
     if isinstance(value, str):
@@ -133,15 +145,18 @@ def _fmt_dt(value: Any, fmt: str = "%d/%m/%Y %H:%M") -> str:
             value = datetime.fromisoformat(value)
         except ValueError:
             return value
+    english = current_locale() == "en-US"
+    if fmt is None:
+        fmt = "%m/%d/%Y %H:%M" if english else "%d/%m/%Y %H:%M"
     if isinstance(value, datetime):
         return value.strftime(fmt)
     if isinstance(value, date):
-        return value.strftime("%d/%m/%Y")
+        return value.strftime("%m/%d/%Y" if english else "%d/%m/%Y")
     return str(value)
 
 
 def _fmt_date(value: Any) -> str:
-    return _fmt_dt(value, "%d/%m/%Y")
+    return _fmt_dt(value)
 
 
 def _pct(value: Any) -> str:
@@ -199,6 +214,8 @@ def _make_templates() -> Jinja2Templates:
         note_kinds=list(NoteKind),
         doc_kind_labels=DOC_KIND_LABELS,
         app_name="ultraprendizado",
+        t=translate,
+        available_locales=list(SUPPORTED_LOCALES.items()),
     )
     return templates
 
@@ -213,13 +230,14 @@ def _redirect(url: str, *, notice: str | None = None, error: str | None = None) 
 def _session_item_state(item: StudyItem, today: date) -> tuple[str, str]:
     """Rótulo e classe CSS do estado de um item na lista do módulo."""
     if item.attempts == 0:
-        return "Novo", "new"
+        return t("Novo"), "new"
     if is_due(item, today):
         overdue = (today - item.srs.due_date).days if item.srs.due_date else 0
-        return ("Vencido" if overdue > 0 else "Vence hoje"), "due"
+        return (t("Vencido") if overdue > 0 else t("Vence hoje")), "due"
     if item.srs.reps >= 1 and item.srs.due_date is not None:
-        return f"Em dia · revisa em {item.srs.due_date.strftime('%d/%m')}", "ok"
-    return "Errou recentemente · revisa amanhã", "warn"
+        date_fmt = "%m/%d" if current_locale() == "en-US" else "%d/%m"
+        return t("Em dia · revisa em {date}", date=item.srs.due_date.strftime(date_fmt)), "ok"
+    return t("Errou recentemente · revisa amanhã"), "warn"
 
 
 def _parse_int(value: Any) -> int | None:
@@ -290,7 +308,7 @@ def create_app(
         provider = build_provider(settings)
     except ProviderConfigError as exc:
         provider = None
-        provider_error = f"IA não configurada ({exc}). Use o modo manual: copie o prompt e cole a resposta."
+        provider_error = t("IA não configurada ({error}). Use o modo manual: copie o prompt e cole a resposta.", error=exc)
 
     knowledge = KnowledgeService(
         storage,
@@ -317,6 +335,16 @@ def create_app(
         logger.warning("não foi possível limpar tarefas expiradas", exc_info=True)
 
     app = FastAPI(title="ultraprendizado", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def _locale_middleware(request: Request, call_next):
+        locale = resolve_locale(request.cookies.get(LOCALE_COOKIE), request.headers.get("accept-language"))
+        token = set_locale(locale)
+        try:
+            return await call_next(request)
+        finally:
+            reset_locale(token)
+
     app.state.settings = settings
     app.state.env_file = env_path
     app.state.storage = storage
@@ -338,6 +366,7 @@ def create_app(
             "error": request.query_params.get("error"),
             "provider_name": getattr(task_service.provider, "name", "manual"),
             "ai_available": task_service.provider is not None and task_service.provider.name != "manual",
+            "lang": current_locale(),
         }
         data.update(extra)
         roadmap = data.get("roadmap")
@@ -345,10 +374,27 @@ def create_app(
             data["module_titles"] = {module.id: module.title for module in roadmap.modules}
         return data
 
-    def error_page(request: Request, message: str, status_code: int = 400, title: str = "Não foi possível concluir"):
+    def error_page(request: Request, message: str, status_code: int = 400, title: str | None = None):
+        if title is None:
+            title = t("Não foi possível concluir")
         return templates.TemplateResponse(
             request, "error.html", ctx(request, title=title, message=message), status_code=status_code
         )
+
+    @app.post("/idioma")
+    def set_language(lang: str = Form(DEFAULT_LOCALE), next: str = Form("/")):
+        locale = normalize_locale(lang) or DEFAULT_LOCALE
+        target = next if next.startswith("/") and not next.startswith("//") else "/"
+        response = RedirectResponse(url=target, status_code=303)
+        response.set_cookie(
+            LOCALE_COOKIE,
+            locale,
+            max_age=365 * 24 * 60 * 60,
+            path="/",
+            httponly=True,
+            samesite="lax",
+        )
+        return response
 
     def _kb_available(course_id: str) -> bool:
         try:
@@ -379,8 +425,8 @@ def create_app(
         return ctx(
             request,
             task=task,
-            kind_title=TASK_KIND_TITLES[task.kind],
-            kind_label=TASK_KIND_LABELS[task.kind],
+            kind_title=t(TASK_KIND_TITLES[task.kind]),
+            kind_label=t(TASK_KIND_LABELS[task.kind]),
             response_text=response_text if response_text is not None else (task.draft_response or ""),
             form_error=form_error,
             back_url=back_url,
@@ -432,13 +478,56 @@ def create_app(
     @app.post("/cursos/{course_id}/status")
     def course_status(course_id: str, status: str = Form(...)):
         if status not in (CourseStatus.ACTIVE.value, CourseStatus.ARCHIVED.value):
-            return _redirect("/cursos", error="Status inválido.")
+            return _redirect("/cursos", error=t("Status inválido."))
         with storage.lock(course_id):
             roadmap = storage.load_roadmap(course_id)
             updated = roadmap.model_copy(update={"status": CourseStatus(status)})
             storage.save_roadmap(updated)
-        message = "Curso reativado." if status == CourseStatus.ACTIVE.value else "Curso arquivado."
+        message = t("Curso reativado.") if status == CourseStatus.ACTIVE.value else t("Curso arquivado.")
         return _redirect("/cursos", notice=message)
+
+    @app.get("/cursos/{course_id}/excluir", response_class=HTMLResponse)
+    def course_delete_page(request: Request, course_id: str):
+        roadmap = storage.load_roadmap(course_id)
+        try:
+            items_by_module = storage.load_all_items(course_id, roadmap)
+            item_count = sum(len(items) for items in items_by_module.values())
+        except StorageError:
+            item_count = 0
+        try:
+            attempts_count = len(storage.read_history(course_id))
+        except OSError:  # pragma: no cover - leitura best-effort do resumo
+            attempts_count = 0
+        try:
+            simulados_count = len(storage.list_simulados(course_id))
+        except StorageError:
+            simulados_count = 0
+        return templates.TemplateResponse(
+            request,
+            "delete_course.html",
+            ctx(
+                request,
+                roadmap=roadmap,
+                module_count=len(roadmap.modules),
+                item_count=item_count,
+                attempts_count=attempts_count,
+                simulados_count=simulados_count,
+            ),
+        )
+
+    @app.post("/cursos/{course_id}/excluir")
+    def course_delete(request: Request, course_id: str, confirm_title: str = Form("")):
+        roadmap = storage.load_roadmap(course_id)
+        expected = " ".join(roadmap.title.split())
+        provided = " ".join(confirm_title.split())
+        if not provided or provided.casefold() != expected.casefold():
+            return _redirect(
+                f"/cursos/{course_id}/excluir",
+                error=t("Digite o título exato do curso para confirmar a exclusão."),
+            )
+        storage.delete_course(course_id)
+        storage.delete_tasks_for_course(course_id)
+        return _redirect("/cursos", notice=t("Curso excluído definitivamente."))
 
     # -- Novo curso ---------------------------------------------------------
 
@@ -506,18 +595,18 @@ def create_app(
             )
 
         if mode not in (StudyMode.SKILL.value, StudyMode.EXAM.value):
-            return fail("Escolha o modo Habilidade prática ou Exame.")
+            return fail(t("Escolha o modo Habilidade prática ou Exame."))
         if level not in ("iniciante", "intermediario", "avancado"):
             level = "intermediario"
         minutes = _parse_int(daily_minutes)
         if minutes is None or not 5 <= minutes <= 480:
-            return fail("Minutos por dia deve ser um número entre 5 e 480.")
+            return fail(t("Minutos por dia deve ser um número entre 5 e 480."))
         parsed_target: date | None = None
         if target_date.strip():
             try:
                 parsed_target = date.fromisoformat(target_date.strip())
             except ValueError:
-                return fail("Data-alvo inválida; use o formato AAAA-MM-DD.")
+                return fail(t("Data-alvo inválida; use o formato AAAA-MM-DD."))
         title = " ".join(title.split())[:120]
         objective = " ".join(objective.split())
 
@@ -527,12 +616,12 @@ def create_app(
             max_bytes = settings.max_upload_mb * 1024 * 1024
             declared_size = getattr(material_file, "size", None)
             if isinstance(declared_size, int) and declared_size > max_bytes:
-                return fail(f"Arquivo: arquivo maior que o limite de {settings.max_upload_mb} MB")
+                return fail(t("Arquivo: arquivo maior que o limite de {max_mb} MB", max_mb=settings.max_upload_mb))
             data = await material_file.read()
             try:
                 material = extract_from_bytes(material_file.filename, data, settings.max_upload_mb)
             except MaterialError as exc:
-                return fail(f"Arquivo: {exc}")
+                return fail(t("Arquivo: {error}", error=exc))
             source_name = Path(material_file.filename).name[:120]
         elif material_text.strip():
             try:
@@ -544,7 +633,7 @@ def create_app(
             if material:
                 objective = "Estudar e dominar o material fornecido"
             else:
-                return fail("Descreva o objetivo de aprendizagem ou envie um material.")
+                return fail(t("Descreva o objetivo de aprendizagem ou envie um material."))
 
         used_material: str | None = None
         truncated = False
@@ -572,7 +661,7 @@ def create_app(
             module_id=None,
         )
         if result.applied and result.redirect_url:
-            return _redirect(result.redirect_url, notice="Curso criado com sucesso!")
+            return _redirect(result.redirect_url, notice=t("Curso criado com sucesso!"))
         return _redirect(f"/tarefas/{result.task.id}")
 
     # -- Tarefas (Manual Bridge) -------------------------------------------
@@ -590,7 +679,10 @@ def create_app(
                 request,
                 "task.html",
                 task_context(
-                    request, task, response_text=response_text, form_error="Cole a resposta da IA antes de enviar."
+                    request,
+                    task,
+                    response_text=response_text,
+                    form_error=t("Cole a resposta da IA antes de enviar."),
                 ),
                 status_code=400,
             )
@@ -604,17 +696,17 @@ def create_app(
                 status_code=400,
             )
         notices = {
-            TaskKind.COURSE_DRAFT: "Curso criado com sucesso!",
-            TaskKind.GUIDE: "Guia enxuto salvo.",
-            TaskKind.EVALUATION: "Resposta avaliada.",
-            TaskKind.ASK: "Consulta respondida com a base de conhecimento.",
+            TaskKind.COURSE_DRAFT: t("Curso criado com sucesso!"),
+            TaskKind.GUIDE: t("Guia enxuto salvo."),
+            TaskKind.EVALUATION: t("Resposta avaliada."),
+            TaskKind.ASK: t("Consulta respondida com a base de conhecimento."),
         }
-        return _redirect(url, notice=notices.get(task.kind, "Tarefa aplicada."))
+        return _redirect(url, notice=notices.get(task.kind, t("Tarefa aplicada.")))
 
     @app.post("/tarefas/{task_id}/descartar")
     def task_discard(task_id: str):
         url = task_service.discard(task_id)
-        return _redirect(url, notice="Tarefa descartada.")
+        return _redirect(url, notice=t("Tarefa descartada."))
 
     # -- Curso / módulo -----------------------------------------------------
 
@@ -691,7 +783,7 @@ def create_app(
                 payload["knowledge_mode"] = kctx.mode_used
         result = task_service.create_and_run(TaskKind.GUIDE, payload, course_id=course_id, module_id=module_id)
         if result.applied:
-            return _redirect(f"/cursos/{course_id}/modulos/{module_id}", notice="Guia enxuto gerado.")
+            return _redirect(f"/cursos/{course_id}/modulos/{module_id}", notice=t("Guia enxuto gerado."))
         return _redirect(f"/tarefas/{result.task.id}")
 
     # -- Sessão ativa -------------------------------------------------------
@@ -723,7 +815,12 @@ def create_app(
                 reveal=reveal,
                 is_objective=is_objective,
                 is_multi=is_multi,
-                self_qualities=[(1, "Não consegui"), (3, "Difícil"), (4, "Bom"), (5, "Fácil")],
+                self_qualities=[
+                    (1, t("Não consegui")),
+                    (3, t("Difícil")),
+                    (4, t("Bom")),
+                    (5, t("Fácil")),
+                ],
             ),
         )
 
@@ -755,17 +852,17 @@ def create_app(
 
         if intent == "objective":
             if not item.is_objective:
-                return back_to_item("Este item não é uma questão objetiva.")
+                return back_to_item(t("Este item não é uma questão objetiva."))
             parsed: list[int] = []
             for raw in selected:
                 value = _parse_int(raw)
                 if value is None or not 0 <= value < len(item.options):
-                    return _redirect(session_url, error="Seleção de alternativas inválida.")
+                    return _redirect(session_url, error=t("Seleção de alternativas inválida."))
                 parsed.append(value)
             try:
                 correct = study.grade_objective(item, parsed)
             except StudyError as exc:
-                return _redirect(session_url, error=f"{exc}. Selecione ao menos uma alternativa.")
+                return _redirect(session_url, error=t("{error}. Selecione ao menos uma alternativa.", error=exc))
             q = quality_for_objective(correct)
             outcome = study.apply_attempt(
                 course_id,
@@ -783,10 +880,10 @@ def create_app(
 
         if intent == "evaluate":
             if item.is_objective or item.type == ItemType.FLASHCARD:
-                return back_to_item("Use as alternativas ou a autoavaliação para este item.")
+                return back_to_item(t("Use as alternativas ou a autoavaliação para este item."))
             answer = answer_text.strip()
             if not answer:
-                return _redirect(f"{session_url}?item={item.id}", error="Escreva sua resposta antes de enviar.")
+                return _redirect(f"{session_url}?item={item.id}", error=t("Escreva sua resposta antes de enviar."))
             attempt_id = new_attempt_id()
             payload = build_evaluation_payload(
                 mode=roadmap.mode,
@@ -817,10 +914,10 @@ def create_app(
 
         if intent == "self_assess":
             if item.is_objective:
-                return _redirect(f"{session_url}?item={item.id}", error="Responda selecionando as alternativas.")
+                return _redirect(f"{session_url}?item={item.id}", error=t("Responda selecionando as alternativas."))
             answer = answer_text.strip()
             if not answer:
-                return _redirect(f"{session_url}?item={item.id}", error="Escreva sua resposta antes de enviar.")
+                return _redirect(f"{session_url}?item={item.id}", error=t("Escreva sua resposta antes de enviar."))
             return templates.TemplateResponse(
                 request,
                 "self_assess.html",
@@ -831,14 +928,19 @@ def create_app(
                     item=item,
                     answer_text=answer,
                     elapsed_seconds=round(elapsed, 2),
-                    self_qualities=[(1, "Não consegui"), (3, "Difícil"), (4, "Bom"), (5, "Fácil")],
+                    self_qualities=[
+                        (1, t("Não consegui")),
+                        (3, t("Difícil")),
+                        (4, t("Bom")),
+                        (5, t("Fácil")),
+                    ],
                 ),
             )
 
         if intent == "self_result":
             q = _parse_int(quality)
             if q not in (1, 3, 4, 5):
-                return back_to_item("Escolha uma das opções de autoavaliação.", keep_item=False)
+                return back_to_item(t("Escolha uma das opções de autoavaliação."), keep_item=False)
             correct = q >= 3
             if correct:
                 error: ErrorType | None = ErrorType.NONE
@@ -864,7 +966,7 @@ def create_app(
             )
             return _redirect(f"/tentativas/{outcome.attempt_id}")
 
-        return _redirect(session_url, error="Ação inválida.")
+        return _redirect(session_url, error=t("Ação inválida."))
 
     # -- Feedback / classificação de erros ---------------------------------
 
@@ -893,10 +995,10 @@ def create_app(
         )
         if source == "simulado" and event.get("simulado_id"):
             next_url = f"/simulado/{course_id}/resultado/{event['simulado_id']}"
-            next_label = "Ver relatório do simulado"
+            next_label = t("Ver relatório do simulado")
         else:
             next_url = f"/sessao/{course_id}/{module_id}"
-            next_label = "Próximo item"
+            next_label = t("Próximo item")
         try:
             attempt_event = AttemptEvent.model_validate(event)
             error_value = attempt_event.error_type.value if attempt_event.error_type is not None else None
@@ -946,7 +1048,7 @@ def create_app(
             )
         except (StudyError, NotFoundError, InvalidIdentifierError) as exc:
             return _redirect(feedback_url, error=str(exc))
-        return _redirect(feedback_url, notice="Erro classificado e registrado no caderno de erros.")
+        return _redirect(feedback_url, notice=t("Erro classificado e registrado no caderno de erros."))
 
     # -- Simulados ----------------------------------------------------------
 
@@ -955,7 +1057,10 @@ def create_app(
         roadmap = storage.load_roadmap(course_id)
         if roadmap.mode != StudyMode.EXAM:
             return error_page(
-                request, "Simulados estão disponíveis apenas para cursos do modo exame.", 404, "Não encontrado"
+                request,
+                t("Simulados estão disponíveis apenas para cursos do modo exame."),
+                404,
+                t("Não encontrado"),
             )
         pool = exam_service.pool_count(course_id)
         default_n = min(10, pool) if pool else 0
@@ -977,9 +1082,9 @@ def create_app(
         requested_n = _parse_int(n) if n.strip() else None
         requested_duration = _parse_int(duration_minutes) if duration_minutes.strip() else None
         if n.strip() and (requested_n is None or requested_n < 1):
-            return _redirect(f"/simulado/{course_id}", error="Quantidade de questões inválida.")
+            return _redirect(f"/simulado/{course_id}", error=t("Quantidade de questões inválida."))
         if duration_minutes.strip() and (requested_duration is None or requested_duration < 1):
-            return _redirect(f"/simulado/{course_id}", error="Duração inválida.")
+            return _redirect(f"/simulado/{course_id}", error=t("Duração inválida."))
         try:
             report = exam_service.start(course_id, n=requested_n, duration_minutes=requested_duration)
         except ExamError as exc:
@@ -1011,7 +1116,10 @@ def create_app(
         roadmap = storage.load_roadmap(course_id)
         report = storage.load_simulado(course_id, simulado_id)
         if report.status == SimStatus.FINISHED:
-            return _redirect(f"/simulado/{course_id}/resultado/{simulado_id}", notice="Este simulado já foi entregue.")
+            return _redirect(
+                f"/simulado/{course_id}/resultado/{simulado_id}",
+                notice=t("Este simulado já foi entregue."),
+            )
         views = _simulado_question_views(roadmap, report)
         elapsed = max(0.0, (study.now() - report.started_at).total_seconds())
         remaining = max(0, int(round(report.duration_minutes * 60 - elapsed)))
@@ -1049,9 +1157,9 @@ def create_app(
         except ExamError as exc:
             return _redirect(f"/simulado/{course_id}/prova/{simulado_id}", error=str(exc))
         pending = sum(1 for q in report.questions if q.pending_classification)
-        notice = "Simulado entregue!"
+        notice = t("Simulado entregue!")
         if pending:
-            notice += " Classifique os erros abaixo para alimentar o caderno de erros."
+            notice += " " + t("Classifique os erros abaixo para alimentar o caderno de erros.")
         return _redirect(f"/simulado/{course_id}/resultado/{simulado_id}", notice=notice)
 
     @app.get("/simulado/{course_id}/resultado/{simulado_id}", response_class=HTMLResponse)
@@ -1066,11 +1174,11 @@ def create_app(
             item = view["item"]
             question = view["question"]
             if item is None:
-                view["your_answer"] = "(item removido)"
+                view["your_answer"] = t("(item removido)")
                 view["expected_answer"] = "—"
             else:
                 view["your_answer"] = (
-                    format_objective_answer(item, question.selected) if question.answered else "Em branco"
+                    format_objective_answer(item, question.selected) if question.answered else t("Em branco")
                 )
                 view["expected_answer"] = format_objective_answer(item, item.correct_options)
         pending_count = sum(1 for q in report.questions if q.pending_classification)
@@ -1106,7 +1214,7 @@ def create_app(
             exam_service.classify_errors(course_id, simulado_id, mapping)
         except (ExamError, StudyError, StorageError) as exc:
             return _redirect(result_url, error=str(exc))
-        return _redirect(result_url, notice="Classificações salvas no caderno de erros.")
+        return _redirect(result_url, notice=t("Classificações salvas no caderno de erros."))
 
     # -- Base de conhecimento ----------------------------------------------
 
@@ -1136,7 +1244,7 @@ def create_app(
         text = f"{prefix} {report.summary}."
         warnings = list(dict.fromkeys(report.all_warnings))
         if warnings:
-            text += " Avisos: " + "; ".join(warnings)[:400]
+            text += " " + t("Avisos:") + " " + "; ".join(warnings)[:400]
         return text
 
     @app.get("/cursos/{course_id}/conhecimento", response_class=HTMLResponse)
@@ -1222,11 +1330,11 @@ def create_app(
         if order.strip():
             parsed_order = _parse_int(order)
             if parsed_order is None or parsed_order < 0:
-                return fail("Ordem deve ser um número inteiro maior ou igual a zero.")
+                return fail(t("Ordem deve ser um número inteiro maior ou igual a zero."))
             order_value = parsed_order
         module_value = module_id.strip() or None
         if module_value and roadmap.module_meta(module_value) is None:
-            return fail("O módulo selecionado não existe neste curso.")
+            return fail(t("O módulo selecionado não existe neste curso."))
         tags_list = _parse_tags(tags)
         uploaded = [upload for upload in (files or []) if upload is not None and upload.filename]
 
@@ -1267,15 +1375,21 @@ def create_app(
                 if result.report is not None:
                     warnings.extend(result.report.all_warnings)
             else:
-                return fail("Envie um ou mais arquivos ou cole um texto para adicionar à base.")
+                return fail(t("Envie um ou mais arquivos ou cole um texto para adicionar à base."))
         except (MaterialError, KnowledgeError, StorageError) as exc:
-            message = f"{exc}" if not results else f"{exc} ({len(results)} fonte(s) já adicionada(s))."
+            message = (
+                f"{exc}"
+                if not results
+                else t("{error} ({count} fonte(s) já adicionada(s)).", error=exc, count=len(results))
+            )
             return fail(message)
         last_report = results[-1].report if results else None
-        prefix = f"{len(results)} fonte(s) adicionada(s)." if len(results) > 1 else "Fonte adicionada."
+        prefix = (
+            t("{count} fonte(s) adicionada(s).", count=len(results)) if len(results) > 1 else t("Fonte adicionada.")
+        )
         notice = _knowledge_notice(prefix, last_report)
         if warnings:
-            notice += " Avisos: " + "; ".join(dict.fromkeys(warnings))[:400]
+            notice += " " + t("Avisos:") + " " + "; ".join(dict.fromkeys(warnings))[:400]
         return _redirect(f"/cursos/{course_id}/conhecimento", notice=notice)
 
     @app.get("/cursos/{course_id}/conhecimento/fontes/{source_id}", response_class=HTMLResponse)
@@ -1313,7 +1427,7 @@ def create_app(
         source_url = f"/cursos/{course_id}/conhecimento/fontes/{source_id}"
         order_value = _parse_int(order)
         if order_value is None or order_value < 0:
-            return _redirect(source_url, error="Ordem deve ser um número inteiro maior ou igual a zero.")
+            return _redirect(source_url, error=t("Ordem deve ser um número inteiro maior ou igual a zero."))
         try:
             result = knowledge.update_source(
                 course_id,
@@ -1327,7 +1441,7 @@ def create_app(
             )
         except (KnowledgeError, StorageError, MaterialError) as exc:
             return _redirect(source_url, error=str(exc))
-        return _redirect(source_url, notice=_knowledge_notice("Metadados atualizados.", result.report))
+        return _redirect(source_url, notice=_knowledge_notice(t("Metadados atualizados."), result.report))
 
     @app.post("/cursos/{course_id}/conhecimento/fontes/{source_id}/remover")
     def knowledge_source_delete(course_id: str, source_id: str):
@@ -1336,7 +1450,7 @@ def create_app(
             report = knowledge.delete_source(course_id, source_id)
         except (KnowledgeError, StorageError, MaterialError) as exc:
             return _redirect(f"{base}/fontes/{source_id}", error=str(exc))
-        return _redirect(base, notice=_knowledge_notice("Fonte removida.", report))
+        return _redirect(base, notice=_knowledge_notice(t("Fonte removida."), report))
 
     @app.get("/cursos/{course_id}/conhecimento/fontes/{source_id}/download")
     def knowledge_source_download(course_id: str, source_id: str):
@@ -1422,7 +1536,7 @@ def create_app(
                 status_code=400,
             )
         url = f"/cursos/{course_id}/conhecimento/caderno/{result.note.id}"
-        return _redirect(url, notice=_knowledge_notice("Nota criada.", result.report))
+        return _redirect(url, notice=_knowledge_notice(t("Nota criada."), result.report))
 
     @app.get("/cursos/{course_id}/conhecimento/caderno/{note_id}", response_class=HTMLResponse)
     def knowledge_note_page(request: Request, course_id: str, note_id: str):
@@ -1493,7 +1607,7 @@ def create_app(
                 status_code=400,
             )
         url = f"/cursos/{course_id}/conhecimento/caderno/{result.note.id}"
-        return _redirect(url, notice=_knowledge_notice("Nota atualizada.", result.report))
+        return _redirect(url, notice=_knowledge_notice(t("Nota atualizada."), result.report))
 
     @app.post("/cursos/{course_id}/conhecimento/caderno/{note_id}/remover")
     def knowledge_note_delete(course_id: str, note_id: str):
@@ -1502,7 +1616,7 @@ def create_app(
             report = knowledge.delete_note(course_id, note_id)
         except (KnowledgeError, StorageError) as exc:
             return _redirect(f"{base}/{note_id}", error=str(exc))
-        return _redirect(base, notice=_knowledge_notice("Nota removida.", report))
+        return _redirect(base, notice=_knowledge_notice(t("Nota removida."), report))
 
     @app.get("/cursos/{course_id}/conhecimento/busca", response_class=HTMLResponse)
     def knowledge_search_page(request: Request, course_id: str):
@@ -1578,7 +1692,7 @@ def create_app(
             modulo = ""
         return_url = _knowledge_search_url(course_id, question, tipo=tipo, modulo=modulo)
         if not question:
-            return _redirect(return_url, error="Digite uma pergunta para consultar a base de conhecimento.")
+            return _redirect(return_url, error=t("Digite uma pergunta para consultar a base de conhecimento."))
         kctx = knowledge.context_for(
             course_id,
             question,
@@ -1589,8 +1703,13 @@ def create_app(
             prefer_module=False,
         )
         if kctx.is_empty:
-            message = kctx.warning or "Nenhum trecho relevante encontrado na base de conhecimento para essa pergunta."
-            return _redirect(return_url, error=f"{message}. Adicione fontes/notas ou reformule a pergunta.")
+            message = kctx.warning or t(
+                "Nenhum trecho relevante encontrado na base de conhecimento para essa pergunta."
+            )
+            return _redirect(
+                return_url,
+                error=t("{message}. Adicione fontes/notas ou reformule a pergunta.", message=message),
+            )
         payload: dict[str, Any] = {
             "course_id": course_id,
             "module_id": modulo or None,
@@ -1604,7 +1723,9 @@ def create_app(
         }
         result = task_service.create_and_run(TaskKind.ASK, payload, course_id=course_id, module_id=modulo or None)
         if result.applied and result.redirect_url:
-            return _redirect(result.redirect_url, notice="Consulta respondida com a base de conhecimento.")
+            return _redirect(
+                result.redirect_url, notice=t("Consulta respondida com a base de conhecimento.")
+            )
         return _redirect(f"/tarefas/{result.task.id}")
 
     @app.post("/cursos/{course_id}/conhecimento/reindexar")
@@ -1614,7 +1735,7 @@ def create_app(
             report = knowledge.reindex(course_id, full=bool(full))
         except StorageError as exc:
             return _redirect(base, error=str(exc))
-        prefix = "Reindexação completa:" if report.full else "Reindexação incremental:"
+        prefix = t("Reindexação completa:") if report.full else t("Reindexação incremental:")
         return _redirect(base, notice=_knowledge_notice(prefix, report))
 
     # -- Configurações (.env) ----------------------------------------------
@@ -1639,7 +1760,7 @@ def create_app(
             env_file_exists=bool(env_path is not None and env_path.exists()),
             config_locked=env_path is None,
             values=values if values is not None else display_values(settings),
-            env_override_labels=[FIELD_LABELS.get(field, field) for field in overrides],
+            env_override_labels=[t(FIELD_LABELS.get(field, field)) for field in overrides],
             has_gemini_key=has_secret(settings, "gemini_api_key"),
             has_llm_key=has_secret(settings, "llm_api_key"),
             data_dir_display=data_dir_display,
@@ -1655,7 +1776,7 @@ def create_app(
     async def settings_save(request: Request):
         nonlocal settings
         if env_path is None:
-            message = "Esta instância não está associada a um arquivo .env; não é possível salvar."
+            message = t("Esta instância não está associada a um arquivo .env; não é possível salvar.")
             return templates.TemplateResponse(
                 request,
                 "settings.html",
@@ -1683,7 +1804,7 @@ def create_app(
         try:
             write_env_file(env_path, updates)
         except OSError as exc:
-            message = f"Não foi possível gravar {env_path}: {exc}"
+            message = t("Não foi possível gravar {path}: {error}", path=env_path, error=exc)
             return templates.TemplateResponse(
                 request,
                 "settings.html",
@@ -1697,19 +1818,19 @@ def create_app(
 
         restart_labels: list[str] = []
         if old_settings.host != new_settings.host:
-            restart_labels.append(FIELD_LABELS.get("host", "host"))
+            restart_labels.append(t(FIELD_LABELS.get("host", "host")))
         if old_settings.port != new_settings.port:
-            restart_labels.append(FIELD_LABELS.get("port", "porta"))
+            restart_labels.append(t(FIELD_LABELS.get("port", "porta")))
         if _data_dir_key(old_settings.data_dir) != _data_dir_key(new_settings.data_dir):
-            restart_labels.append(FIELD_LABELS.get("data_dir", "pasta de dados"))
+            restart_labels.append(t(FIELD_LABELS.get("data_dir", "pasta de dados")))
 
         try:
             new_provider = build_provider(new_settings)
             provider_error_message = None
         except ProviderConfigError as exc:
             new_provider = None
-            provider_error_message = (
-                f"IA não configurada ({exc}). Use o modo manual: copie o prompt e cole a resposta."
+            provider_error_message = t(
+                "IA não configurada ({error}). Use o modo manual: copie o prompt e cole a resposta.", error=exc
             )
         task_service.provider = new_provider
         task_service.provider_error = provider_error_message
@@ -1724,16 +1845,18 @@ def create_app(
         knowledge.max_context_chars = max(500, int(new_settings.knowledge_max_context_chars))
         knowledge.max_upload_mb = max(1, int(new_settings.max_upload_mb))
 
-        notices = ["Configurações salvas."]
+        notices = [t("Configurações salvas.")]
         if restart_labels:
-            notices.append("Reinicie o servidor para aplicar: " + ", ".join(restart_labels) + ".")
+            notices.append(
+                t("Reinicie o servidor para aplicar: {labels}.", labels=", ".join(restart_labels))
+            )
         embeddings_changed = (
             old_settings.embedding_provider != new_settings.embedding_provider
             or old_settings.embedding_model != new_settings.embedding_model
             or old_settings.embedding_device != new_settings.embedding_device
         )
         if embeddings_changed:
-            notices.append("Se o modelo de embeddings mudou, reindexe a base de conhecimento dos cursos.")
+            notices.append(t("Se o modelo de embeddings mudou, reindexe a base de conhecimento dos cursos."))
         return _redirect("/configuracoes", notice=" ".join(notices))
 
     # -- Backup -------------------------------------------------------------
@@ -1752,52 +1875,57 @@ def create_app(
 
     @app.exception_handler(KnowledgeError)
     async def _handle_knowledge_error(request: Request, exc: KnowledgeError):
-        return error_page(request, str(exc), 400, "Não foi possível concluir")
+        return error_page(request, str(exc), 400, t("Não foi possível concluir"))
 
     @app.exception_handler(NotFoundError)
     async def _handle_not_found(request: Request, exc: NotFoundError):
-        return error_page(request, str(exc), 404, "Não encontrado")
+        return error_page(request, str(exc), 404, t("Não encontrado"))
 
     @app.exception_handler(InvalidIdentifierError)
     async def _handle_invalid_identifier(request: Request, exc: InvalidIdentifierError):
-        return error_page(request, str(exc), 404, "Não encontrado")
+        return error_page(request, str(exc), 404, t("Não encontrado"))
 
     @app.exception_handler(DataCorruptionError)
     async def _handle_corruption(request: Request, exc: DataCorruptionError):
         return error_page(
             request,
-            f"{exc} Corrija o arquivo manualmente ou restaure um backup.",
+            t("{error} Corrija o arquivo manualmente ou restaure um backup.", error=exc),
             422,
-            "Dados inválidos",
+            t("Dados inválidos"),
         )
 
     @app.exception_handler(StorageError)
     async def _handle_storage(request: Request, exc: StorageError):
-        return error_page(request, str(exc), 400, "Erro ao acessar os dados")
+        return error_page(request, str(exc), 400, t("Erro ao acessar os dados"))
 
     @app.exception_handler(StarletteHTTPException)
     async def _handle_http(request: Request, exc: StarletteHTTPException):
         if exc.status_code == 404:
-            return error_page(request, "Página não encontrada.", 404, "Não encontrado")
-        return error_page(request, str(exc.detail), exc.status_code, "Erro")
+            return error_page(request, t("Página não encontrada."), 404, t("Não encontrado"))
+        return error_page(request, str(exc.detail), exc.status_code, t("Erro"))
 
     @app.exception_handler(RequestValidationError)
     async def _handle_validation(request: Request, exc: RequestValidationError):
         errors = exc.errors()
         detail = "; ".join(
-            f"{'.'.join(str(p) for p in err.get('loc', ()) if p != 'body')}: {err.get('msg', 'inválido')}"
+            f"{'.'.join(str(p) for p in err.get('loc', ()) if p != 'body')}: {err.get('msg', t('inválido'))}"
             for err in errors[:3]
         )
-        return error_page(request, f"Dados do formulário inválidos ({detail}).", 400, "Formulário inválido")
+        return error_page(
+            request,
+            t("Dados do formulário inválidos ({detail}).", detail=detail),
+            400,
+            t("Formulário inválido"),
+        )
 
     @app.exception_handler(Exception)
     async def _handle_unexpected(request: Request, exc: Exception):
         logger.exception("erro inesperado em %s", request.url.path)
         return error_page(
             request,
-            "Ocorreu um erro inesperado. Consulte o terminal do servidor para detalhes.",
+            t("Ocorreu um erro inesperado. Consulte o terminal do servidor para detalhes."),
             500,
-            "Erro inesperado",
+            t("Erro inesperado"),
         )
 
     return app

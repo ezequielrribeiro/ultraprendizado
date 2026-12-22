@@ -9,6 +9,8 @@ Tudo vive em arquivos `.md`/`.json`/`.jsonl`/`.npy` legíveis na sua máquina. A
 
 A partir da **V2**, cada curso tem uma **Base de Conhecimento** própria (fontes como transcrições `.srt/.vtt`, PDFs, textos, notas em Markdown, busca local BM25/embeddings e consulta com IA citando as fontes) — pensada para adicionar cursos de plataformas em vídeo (ex.: Hotmart) aos poucos.
 
+A interface está disponível em **português do Brasil (`pt-BR`)** e **inglês (`en-US`)** — o idioma é escolhido no cabeçalho e também define o idioma dos prompts e das respostas geradas pela IA. Cursos podem ser excluídos definitivamente (com confirmação pelo título) e a tela de configurações separa o essencial (**Configuração básica → Provedor de IA**) das opções avançadas.
+
 ---
 
 ## Sumário
@@ -113,10 +115,15 @@ Ordem de resolução do `.env`: caminho explícito / `ULTRAPRENDIZADO_ENV_FILE` 
 
 Na tela `/configuracoes`:
 
+- a tela é dividida em **Configuração básica** (apenas **Provedor de IA**) e **Configurações avançadas** (Servidor, Ingestão de material e tarefas e Base de conhecimento, esta em seção recolhível);
+- na configuração básica, os campos visíveis dependem do provedor escolhido: `manual` mostra só a explicação do Manual Bridge; `gemini` mostra modelo, chave do Gemini, URL base opcional e timeout; `openai_compat` mostra URL base obrigatória, modelo, chave da API e timeout; `ollama` mostra modelo, URL base opcional e timeout. Cada provedor e cada campo têm texto explicativo;
+- campos ocultos pelo provedor não são enviados e têm os valores atuais preservados ao salvar (inclusive segredos); trocar para `manual` não apaga a configuração de IA já salva;
 - os valores são validados antes de gravar e o `.env` é atualizado preservando comentários, ordem e chaves desconhecidas;
 - chaves de API nunca são reexibidas: deixe o campo em branco para manter a atual ou marque a opção de remover;
 - IA e parâmetros da base de conhecimento passam a valer **ao salvar**; `HOST`, `PORT` e `DATA_DIR` mostram aviso de que exigem reiniciar o servidor;
 - mudar provedor/modelo/dispositivo de embeddings avisa que a base dos cursos deve ser reindexada.
+
+O **idioma da interface** (`pt-BR` ou `en-US`) é escolhido no seletor do cabeçalho e guardado no cookie `ultraprendizado_lang` (não vai para o `.env`). Na primeira visita, o app usa `Accept-Language` e cai em `pt-BR` se não houver idioma suportado. A troca é imediata e afeta também os prompts e as respostas geradas pela IA: em `en-US`, os prompts instruem o modelo a responder em inglês (as chaves JSON e os valores persistidos de enum continuam os mesmos).
 
 | Variável | Padrão | Descrição |
 |---|---|---|
@@ -168,7 +175,7 @@ O comando imprime a versão, o `.env` em uso, a pasta de dados e o provedor de I
 
 1. Escolha o modo **Habilidade prática** ou **Exame / concurso**.
 2. Informe título (opcional), objetivo, nível, minutos por dia e prazo (opcional).
-3. Opcionalmente envie um arquivo (`.pdf`, `.md`, `.txt`, até 15 MB) ou cole um texto. Se enviar arquivo, ele tem prioridade sobre o texto colado.
+3. Opcionalmente envie um arquivo (`.pdf`, `.md`, `.txt`, até 15 MB) ou cole um texto. Se enviar arquivo, ele tem prioridade sobre o texto colado. **Prefira sempre um documento resumido** (ementa de matéria, programa/cronograma de curso ou edital resumido, apenas com as partes de interesse): documentos extensos são mais difíceis de interpretar, tendem a gerar um curso menos preciso e consomem mais tokens. Materiais complementares com o conteúdo (apostilas, transcrições, PDFs, anotações) devem ser adicionados **depois de criar o curso**, na seção **Conhecimento** do curso.
 
 **Com o Manual Bridge (padrão):**
 1. O app gera um prompt estruturado em `/tarefas/{id}`. Clique em **Copiar prompt**, envie para sua IA (Gemini, ChatGPT, Claude...) e copie o JSON retornado.
@@ -176,7 +183,7 @@ O comando imprime a versão, o `.env` em uso, a pasta de dados e o provedor de I
 3. Se o JSON vier com texto em volta ou cercas ```` ```json ````, o app extrai o objeto. Se algo estiver inválido, a página mostra o campo com problema e **preserva o que você colou** para correção.
 4. Ao aplicar, o curso é gravado em `data/cursos/<slug>/` e você é levado para a página do curso.
 
-**Com provedor de IA configurado:** a geração acontece na hora. Se a chamada falhar ou a resposta não passar na validação, o app cria a tarefa correspondente com o aviso e o texto bruto (para editar) — você nunca perde o formulário nem precisa recomeçar.
+**Com provedor de IA configurado:** a geração acontece na hora, com uma mensagem de andamento (ex.: “Geração do blueprint em andamento, aguarde...”) exibida enquanto a plataforma aguarda a resposta do modelo. Se a chamada falhar ou a resposta não passar na validação, o app cria a tarefa correspondente com o aviso e o texto bruto (para editar) — você nunca perde o formulário nem precisa recomeçar.
 
 ### 2. Estudar (`Hoje` e `Sessão ativa`)
 
@@ -189,6 +196,12 @@ O comando imprime a versão, o `.env` em uso, a pasta de dados e o provedor de I
   - `challenge`, `feynman` ou `question` aberta: escreva a resposta e **Avaliar com IA** (inline ou Manual Bridge) ou **Autoavaliar** (vê a referência e escolhe a nota).
   - Atalhos: teclas `1`–`9` marcam alternativas; `Enter` confirma a resposta objetiva.
 - **Feedback** (`/tentativas/{id}`) mostra sua resposta, a referência, a explicação, o feedback da IA (se houver) e o próximo vencimento. Em questões objetivas erradas no modo `exam`, é obrigatório **classificar o erro** antes de liberar o próximo item.
+- Sempre que a plataforma chama o modelo (curso, guia enxuto, avaliação de resposta aberta e consulta à base de conhecimento) é exibido um overlay de andamento com a mensagem correspondente, evitando dúvidas e envios duplicados. No modo Manual Bridge não há chamada ao modelo e, portanto, não há overlay de requisição.
+
+### 4. Excluir um curso (irreversível)
+
+- Na página do curso ou na lista de cursos, clique em **Excluir curso**. A página de confirmação lista o que será apagado (módulos e itens, registros do histórico, simulados e a base de conhecimento do curso) e exige digitar o **título exato** do curso para habilitar o botão **Excluir definitivamente**.
+- O servidor valida o título novamente; ao confirmar, apaga a pasta do curso em `data/cursos/<id>/` e remove tarefas pendentes associadas. A ação é **irreversível** — exporte um backup antes se precisar guardar algo.
 
 ### 3. Simulados (modo `exam`)
 
@@ -450,6 +463,8 @@ Da V2 (base de conhecimento): conversão de SRT/VTT (incluindo legendas rolantes
 
 Da V3 (configuração e distribuição): leitura/gravação incremental do `.env` preservando comentários e aspas, resolução de caminho/state dir, tela `/configuracoes` (validação, segredos mascarados, aplicação ao vivo de IA/base, avisos de reinício e de variáveis de ambiente), `init`/`doctor`/`--version`, validação de manifesto e SHA-256 do update, rollback, delegação Windows do instalador e geração de `release.json`/`SHA256SUMS`.
 
+Da v0.3.0 (usabilidade e i18n): exclusão definitiva de curso com confirmação por título e limpeza de tarefas, catálogos `pt-BR`/`en-US` (paridade de chaves e placeholders) e seletor no cabeçalho, prompts em inglês com enums preservados, configurações básicas/avançadas com campos condicionais por provedor, orientação de material resumido e atributos de overlay de andamento nas quatro chamadas ao modelo.
+
 ---
 
 ## Limitações atuais
@@ -465,6 +480,8 @@ Da V3 (configuração e distribuição): leitura/gravação incremental do `.env
 - Adaptadores nativos apenas para Gemini; OpenAI/Anthropic/outros via endpoint OpenAI-compatible ou Ollama.
 - O instalador oficial (`install.ps1`) e a delegação do `update` são para Windows; em Linux/macOS use a instalação via `uv`/`pip` (o `update` em processo funciona onde houver `uv` no PATH).
 - A tela de configurações edita o `.env` local sem autenticação adicional; o servidor deve continuar restrito a loopback (`127.0.0.1`).
+- A internacionalização cobre a interface web e os prompts/instruções para a IA em `pt-BR` e `en-US`; mensagens internas de domínio (diagnósticos de storage/base de conhecimento) e a CLI permanecem em português do Brasil.
+- As mensagens de andamento das chamadas ao modelo são exibidas no navegador enquanto o `POST` aguarda a resposta (não há progresso em tempo real por etapas no servidor).
 
 > Inspiração: os padrões de índice híbrido incremental e de caderno em Markdown vêm dos packs `/rag` e `/brain` do Auto-Mate (o `/rag` é derivado de `local-rag-system`, MIT, Copyright (c) 2026 ezequielrribeiro). A implementação aqui é própria e vive dentro do `ultraprendizado`.
 

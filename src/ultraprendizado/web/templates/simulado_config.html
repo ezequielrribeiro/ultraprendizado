@@ -1,41 +1,41 @@
 {% extends "base.html" %}
-{% block title %}Novo simulado{% endblock %}
+{% block title %}{{ t('Novo simulado') }}{% endblock %}
 {% block content %}
 <div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}">← {{ roadmap.title }}</a></div>
 
 <div class="page-head">
   <div>
-    <h1>Novo simulado</h1>
-    <p class="muted">{{ roadmap.title }} · modo exame</p>
+    <h1>{{ t('Novo simulado') }}</h1>
+    <p class="muted">{{ roadmap.title }} · {{ t('modo exame') }}</p>
   </div>
 </div>
 
 <div class="card narrow-card">
   {% if pool == 0 %}
-  <div class="flash flash-warning">Este curso ainda não tem questões objetivas (com alternativas e gabarito) para montar um simulado.</div>
-  <p class="muted">Gere ou edite itens do tipo <code>question</code> nos módulos para habilitar os simulados.</p>
+  <div class="flash flash-warning">{{ t('Este curso ainda não tem questões objetivas (com alternativas e gabarito) para montar um simulado.') }}</div>
+  <p class="muted">{{ t('Gere ou edite itens do tipo') }} <code>question</code> {{ t('nos módulos para habilitar os simulados.') }}</p>
   <div class="actions">
-    <a class="btn" href="/cursos/{{ roadmap.id }}">Voltar ao curso</a>
+    <a class="btn" href="/cursos/{{ roadmap.id }}">{{ t('Voltar ao curso') }}</a>
   </div>
   {% else %}
-  <p>O simulado sorteia questões objetivas de todos os módulos, com peso maior para módulos de prioridade <strong>A</strong> (A=3, B=2, C=1). Cada questão vale um ponto; questões em branco contam como erro na nota, mas não alteram seu SRS.</p>
-  <p class="muted small">{{ pool }} questão(ões) objetiva(s) disponível(is) no curso. Ao errar, você poderá classificar o motivo do erro no relatório para alimentar o caderno de erros.</p>
+  <p>{{ t('O simulado sorteia questões objetivas de todos os módulos, com peso maior para módulos de prioridade') }} <strong>A</strong> {{ t('(A=3, B=2, C=1). Cada questão vale um ponto; questões em branco contam como erro na nota, mas não alteram seu SRS.') }}</p>
+  <p class="muted small">{{ t('{count} questão(ões) objetiva(s) disponível(is) no curso. Ao errar, você poderá classificar o motivo do erro no relatório para alimentar o caderno de erros.', count=pool) }}</p>
 
   <form method="post" action="/simulado/{{ roadmap.id }}/iniciar" class="form-grid">
     <div class="field-row">
       <div class="field">
-        <label for="n">Número de questões (1 a {{ pool }})</label>
+        <label for="n">{{ t('Número de questões (1 a {max})', max=pool) }}</label>
         <input type="number" id="n" name="n" min="1" max="{{ pool }}" value="{{ default_n }}" required>
       </div>
       <div class="field">
-        <label for="duration_minutes">Tempo total (minutos)</label>
+        <label for="duration_minutes">{{ t('Tempo total (minutos)') }}</label>
         <input type="number" id="duration_minutes" name="duration_minutes" min="1" max="600" value="{{ default_duration }}" required>
       </div>
     </div>
-    <p class="muted small">O cronômetro começa a contar ao abrir a prova. Quando zerar, o simulado é entregue automaticamente.</p>
+    <p class="muted small">{{ t('O cronômetro começa a contar ao abrir a prova. Quando zerar, o simulado é entregue automaticamente.') }}</p>
     <div class="form-actions">
-      <button class="btn btn-primary btn-lg" type="submit">Iniciar simulado</button>
-      <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}">Cancelar</a>
+      <button class="btn btn-primary btn-lg" type="submit">{{ t('Iniciar simulado') }}</button>
+      <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}">{{ t('Cancelar') }}</a>
     </div>
   </form>
   {% endif %}

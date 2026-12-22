@@ -1,94 +1,95 @@
 {% extends "base.html" %}
 {% block title %}{{ roadmap.title }}{% endblock %}
 {% block content %}
-<div class="breadcrumb"><a href="/cursos">← Cursos</a></div>
+<div class="breadcrumb"><a href="/cursos">← {{ t('Cursos') }}</a></div>
 
 <div class="page-head">
   <div>
     <h1>{{ roadmap.title }}</h1>
     <div class="row-badges">
-      <span class="badge badge-mode badge-mode-{{ roadmap.mode.value }}">{{ mode_labels[roadmap.mode] }}</span>
-      <span class="badge">{{ course_status_labels[roadmap.status] }}</span>
-      {% if roadmap.target_date %}<span class="badge">Meta: {{ roadmap.target_date|datebr }}</span>{% endif %}
-      <span class="muted small">{{ roadmap.daily_minutes }} min/dia</span>
+      <span class="badge badge-mode badge-mode-{{ roadmap.mode.value }}">{{ t(mode_labels[roadmap.mode]) }}</span>
+      <span class="badge">{{ t(course_status_labels[roadmap.status]) }}</span>
+      {% if roadmap.target_date %}<span class="badge">{{ t('Meta:') }} {{ roadmap.target_date|datebr }}</span>{% endif %}
+      <span class="muted small">{{ t('{minutes} min/dia', minutes=roadmap.daily_minutes) }}</span>
     </div>
     {% if roadmap.anchor %}<p class="lead">{{ roadmap.anchor }}</p>{% endif %}
   </div>
   <div class="actions">
-    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento">Conhecimento</a>
+    <a class="btn" href="/cursos/{{ roadmap.id }}/conhecimento">{{ t('Conhecimento') }}</a>
     {% if roadmap.mode.value == 'exam' %}
-    <a class="btn btn-primary" href="/simulado/{{ roadmap.id }}">Novo simulado</a>
+    <a class="btn btn-primary" href="/simulado/{{ roadmap.id }}">{{ t('Novo simulado') }}</a>
     {% endif %}
     {% if roadmap.status.value == 'archived' %}
     <form method="post" action="/cursos/{{ roadmap.id }}/status" class="inline-form">
       <input type="hidden" name="status" value="active">
-      <button class="btn" type="submit">Reativar curso</button>
+      <button class="btn" type="submit">{{ t('Reativar curso') }}</button>
     </form>
     {% else %}
     <form method="post" action="/cursos/{{ roadmap.id }}/status" class="inline-form">
       <input type="hidden" name="status" value="archived">
-      <button class="btn btn-ghost" type="submit">Arquivar</button>
+      <button class="btn btn-ghost" type="submit">{{ t('Arquivar') }}</button>
     </form>
     {% endif %}
+    <a class="btn btn-danger-ghost" href="/cursos/{{ roadmap.id }}/excluir">{{ t('Excluir curso') }}</a>
   </div>
 </div>
 
 {% if roadmap.status.value == 'archived' %}
-<div class="flash flash-warning">Este curso está arquivado: não aparece em Hoje nem na fila de revisões. Reative para voltar a estudar.</div>
+<div class="flash flash-warning">{{ t('Este curso está arquivado: não aparece em Hoje nem na fila de revisões. Reative para voltar a estudar.') }}</div>
 {% endif %}
 
 <div class="stats-grid">
   <div class="stat-card">
     <span class="stat-value">{{ progress.readiness|pct }}</span>
-    <span class="stat-label">{{ progress.readiness_label }}</span>
+    <span class="stat-label">{{ t(progress.readiness_label) }}</span>
   </div>
   <div class="stat-card">
     <span class="stat-value">{{ progress.coverage|pct }}</span>
-    <span class="stat-label">Cobertura (itens já tentados)</span>
+    <span class="stat-label">{{ t('Cobertura (itens já tentados)') }}</span>
   </div>
   <div class="stat-card">
     <span class="stat-value">{{ progress.due_count }}</span>
-    <span class="stat-label">Revisões vencidas</span>
+    <span class="stat-label">{{ t('Revisões vencidas') }}</span>
   </div>
   <div class="stat-card">
     <span class="stat-value">{{ progress.items_total }}</span>
-    <span class="stat-label">Itens no total</span>
+    <span class="stat-label">{{ t('Itens no total') }}</span>
   </div>
 </div>
 
 <section class="section">
-  <div class="section-head"><h2>Blueprint de metaprendizado</h2></div>
+  <div class="section-head"><h2>{{ t('Blueprint de metaprendizado') }}</h2></div>
   <div class="card markdown">
-    {% if blueprint %}{{ blueprint|markdown }}{% else %}<p class="muted">Nenhum blueprint encontrado em 00-blueprint.md.</p>{% endif %}
+    {% if blueprint %}{{ blueprint|markdown }}{% else %}<p class="muted">{{ t('Nenhum blueprint encontrado em 00-blueprint.md.') }}</p>{% endif %}
   </div>
 </section>
 
 <section class="section">
   <div class="section-head">
-    <h2>Módulos</h2>
-    <span class="muted small">{{ progress.modules|length }} módulo(s)</span>
+    <h2>{{ t('Módulos') }}</h2>
+    <span class="muted small">{{ t('{count} módulo(s)', count=progress.modules|length) }}</span>
   </div>
   <div class="list">
     {% for mod in progress.modules %}
     <div class="card module-card">
       <div class="row-main">
         <div class="row-badges">
-          <span class="badge badge-priority badge-{{ mod.priority.value|lower }}">Prioridade {{ mod.priority.value }}</span>
-          <span class="badge badge-status-{{ mod.status.value }}">{{ module_status_labels[mod.status] }}</span>
-          {% if mod.has_guide %}<span class="badge">Guia pronto</span>{% endif %}
-          {% if mod.due_count > 0 %}<span class="badge badge-due">{{ mod.due_count }} vencido(s)</span>{% endif %}
+          <span class="badge badge-priority badge-{{ mod.priority.value|lower }}">{{ t('Prioridade') }} {{ mod.priority.value }}</span>
+          <span class="badge badge-status-{{ mod.status.value }}">{{ t(module_status_labels[mod.status]) }}</span>
+          {% if mod.has_guide %}<span class="badge">{{ t('Guia pronto') }}</span>{% endif %}
+          {% if mod.due_count > 0 %}<span class="badge badge-due">{{ t('{count} vencido(s)', count=mod.due_count) }}</span>{% endif %}
         </div>
         <h3 class="card-title"><a href="/cursos/{{ roadmap.id }}/modulos/{{ mod.module_id }}">{{ mod.title }}</a></h3>
         <div class="metric-line small">
-          <span>Domínio <strong>{{ mod.mastery|pct }}</strong></span>
-          <span>{{ mod.items_done }}/{{ mod.items_total }} itens concluídos</span>
-          <span>Cobertura {{ mod.coverage|pct }}</span>
+          <span>{{ t('Domínio') }} <strong>{{ mod.mastery|pct }}</strong></span>
+          <span>{{ t('{done}/{total} itens concluídos', done=mod.items_done, total=mod.items_total) }}</span>
+          <span>{{ t('Cobertura') }} {{ mod.coverage|pct }}</span>
         </div>
         <div class="progress"><span style="width: {{ (mod.mastery * 100)|round(0) }}%"></span></div>
       </div>
       <div class="row-action">
-        <a class="btn btn-primary btn-sm" href="/sessao/{{ roadmap.id }}/{{ mod.module_id }}">Estudar</a>
-        <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/modulos/{{ mod.module_id }}">Abrir módulo</a>
+        <a class="btn btn-primary btn-sm" href="/sessao/{{ roadmap.id }}/{{ mod.module_id }}">{{ t('Estudar') }}</a>
+        <a class="btn btn-sm" href="/cursos/{{ roadmap.id }}/modulos/{{ mod.module_id }}">{{ t('Abrir módulo') }}</a>
       </div>
     </div>
     {% endfor %}
@@ -98,14 +99,14 @@
 {% if roadmap.mode.value == 'exam' %}
 <section class="section">
   <div class="section-head">
-    <h2>Simulados</h2>
-    <a class="btn btn-sm" href="/simulado/{{ roadmap.id }}">+ Novo simulado</a>
+    <h2>{{ t('Simulados') }}</h2>
+    <a class="btn btn-sm" href="/simulado/{{ roadmap.id }}">+ {{ t('Novo simulado') }}</a>
   </div>
   {% if reports %}
   <div class="table-wrap card">
     <table class="table">
       <thead>
-        <tr><th>Quando</th><th>Acertos</th><th>Aproveitamento</th><th>Duração</th><th></th></tr>
+        <tr><th>{{ t('Quando') }}</th><th>{{ t('Acertos') }}</th><th>{{ t('Aproveitamento') }}</th><th>{{ t('Duração') }}</th><th></th></tr>
       </thead>
       <tbody>
         {% for rep in reports %}
@@ -114,7 +115,7 @@
           <td>{{ rep.score.correct }}/{{ rep.score.total }}</td>
           <td>{{ rep.score.pct }}%</td>
           <td>{{ rep.duration_minutes }} min</td>
-          <td><a class="btn btn-sm" href="/simulado/{{ roadmap.id }}/resultado/{{ rep.id }}">Ver relatório</a></td>
+          <td><a class="btn btn-sm" href="/simulado/{{ roadmap.id }}/resultado/{{ rep.id }}">{{ t('Ver relatório') }}</a></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -122,15 +123,15 @@
   </div>
   {% else %}
   <div class="card empty-state">
-    <strong>Nenhum simulado feito ainda.</strong>
-    <span class="muted">Monte um simulado cronometrado com questões sorteadas por prioridade.</span>
+    <strong>{{ t('Nenhum simulado feito ainda.') }}</strong>
+    <span class="muted">{{ t('Monte um simulado cronometrado com questões sorteadas por prioridade.') }}</span>
   </div>
   {% endif %}
 </section>
 {% endif %}
 
 <div class="actions">
-  <a class="btn btn-ghost" href="/">Ir para Hoje</a>
-  <a class="btn btn-ghost" href="/novo">Novo curso</a>
+  <a class="btn btn-ghost" href="/">{{ t('Ir para Hoje') }}</a>
+  <a class="btn btn-ghost" href="/novo">{{ t('Novo curso') }}</a>
 </div>
 {% endblock %}

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Nova fonte · {{ roadmap.title }}{% endblock %}
+{% block title %}{{ t('Nova fonte') }} · {{ roadmap.title }}{% endblock %}
 {% block content %}
-<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/conhecimento">← Base de conhecimento</a></div>
+<div class="breadcrumb"><a href="/cursos/{{ roadmap.id }}/conhecimento">← {{ t('Base de conhecimento') }}</a></div>
 
 <div class="page-head">
   <div>
-    <h1>Adicionar fonte</h1>
-    <p class="muted">Traga uma aula ou material para a base de conhecimento de <strong>{{ roadmap.title }}</strong>.</p>
+    <h1>{{ t('Adicionar fonte') }}</h1>
+    <p class="muted">{{ t('Traga uma aula ou material para a base de conhecimento de') }} <strong>{{ roadmap.title }}</strong>.</p>
   </div>
 </div>
 
@@ -14,76 +14,75 @@
 
 <form method="post" action="/cursos/{{ roadmap.id }}/conhecimento/fontes" enctype="multipart/form-data" class="card form-card">
   <fieldset>
-    <legend>1. Arquivo(s) ou texto</legend>
+    <legend>{{ t('1. Arquivo(s) ou texto') }}</legend>
     <div class="field">
-      <label for="files">Enviar arquivo(s) — .srt, .vtt, .pdf, .md ou .txt (até {{ max_upload_mb }} MB cada)</label>
+      <label for="files">{{ t('Enviar arquivo(s) — .srt, .vtt, .pdf, .md ou .txt (até {max_mb} MB cada)', max_mb=max_upload_mb) }}</label>
       <input type="file" id="files" name="files" multiple accept=".srt,.vtt,.pdf,.md,.markdown,.txt">
       <small class="muted">
-        Pode selecionar várias aulas de uma vez: cada arquivo vira uma fonte, com título vindo do nome do arquivo.
-        Transcrições <code>.srt</code>/<code>.vtt</code> viram Markdown limpo (sem timestamps e sem legendas repetidas);
-        PDFs viram seções “Página N” para citação.
+        {{ t('Pode selecionar várias aulas de uma vez: cada arquivo vira uma fonte, com título vindo do nome do arquivo.') }}
+        {{ t('Transcrições') }} <code>.srt</code>/<code>.vtt</code> {{ t('viram Markdown limpo (sem timestamps e sem legendas repetidas);') }}
+        {{ t('PDFs viram seções “Página N” para citação.') }}
       </small>
     </div>
     <div class="field">
-      <label for="text">Ou cole um texto / transcrição</label>
-      <textarea id="text" name="text" rows="6" placeholder="Cole aqui a transcrição da aula, anotações, um resumo do vídeo...">{{ form.text }}</textarea>
-      <small class="muted">Se você enviar arquivos, o texto colado é ignorado.</small>
+      <label for="text">{{ t('Ou cole um texto / transcrição') }}</label>
+      <textarea id="text" name="text" rows="6" placeholder="{{ t('Cole aqui a transcrição da aula, anotações, um resumo do vídeo...') }}">{{ form.text }}</textarea>
+      <small class="muted">{{ t('Se você enviar arquivos, o texto colado é ignorado.') }}</small>
     </div>
   </fieldset>
 
   <fieldset>
-    <legend>2. Metadados (aplicados às fontes)</legend>
+    <legend>{{ t('2. Metadados (aplicados às fontes)') }}</legend>
     <div class="form-grid">
       <div class="field">
-        <label for="title">Título (opcional)</label>
-        <input type="text" id="title" name="title" maxlength="160" value="{{ form.title }}" placeholder="Ex.: Aula 03 — Configurando o ambiente">
-        <small class="muted">Com um único arquivo, este título substitui o nome do arquivo. Com vários arquivos, cada um usa o próprio nome.</small>
+        <label for="title">{{ t('Título (opcional)') }}</label>
+        <input type="text" id="title" name="title" maxlength="160" value="{{ form.title }}" placeholder="{{ t('Ex.: Aula 03 — Configurando o ambiente') }}">
+        <small class="muted">{{ t('Com um único arquivo, este título substitui o nome do arquivo. Com vários arquivos, cada um usa o próprio nome.') }}</small>
       </div>
       <div class="field-row">
         <div class="field">
-          <label for="section">Seção / módulo de origem (opcional)</label>
-          <input type="text" id="section" name="section" maxlength="120" value="{{ form.section }}" placeholder="Ex.: Módulo 1 — Fundamentos">
-          <small class="muted">Agrupa as fontes na página da base (ex.: módulos da plataforma).</small>
+          <label for="section">{{ t('Seção / módulo de origem (opcional)') }}</label>
+          <input type="text" id="section" name="section" maxlength="120" value="{{ form.section }}" placeholder="{{ t('Ex.: Módulo 1 — Fundamentos') }}">
+          <small class="muted">{{ t('Agrupa as fontes na página da base (ex.: módulos da plataforma).') }}</small>
         </div>
         <div class="field">
-          <label for="module_id">Módulo do curso (opcional)</label>
+          <label for="module_id">{{ t('Módulo do curso (opcional)') }}</label>
           <select id="module_id" name="module_id">
-            <option value="">Nenhum (usar em todo o curso)</option>
+            <option value="">{{ t('Nenhum (usar em todo o curso)') }}</option>
             {% for module in modules %}
             <option value="{{ module.id }}" {% if form.module_id == module.id %}selected{% endif %}>{{ module.title }}</option>
             {% endfor %}
           </select>
-          <small class="muted">Vincula a fonte a um módulo do app para priorizar o contexto de IA dele.</small>
+          <small class="muted">{{ t('Vincula a fonte a um módulo do app para priorizar o contexto de IA dele.') }}</small>
         </div>
       </div>
       <div class="field-row">
         <div class="field">
-          <label for="order">Ordem (opcional)</label>
-          <input type="number" id="order" name="order" min="0" value="{{ form.order }}" placeholder="próximo">
-          <small class="muted">Ordem dentro da seção (ex.: número da aula). Em branco = próximo número.</small>
+          <label for="order">{{ t('Ordem (opcional)') }}</label>
+          <input type="number" id="order" name="order" min="0" value="{{ form.order }}" placeholder="{{ t('próximo') }}">
+          <small class="muted">{{ t('Ordem dentro da seção (ex.: número da aula). Em branco = próximo número.') }}</small>
         </div>
         <div class="field">
-          <label for="video_url">URL do vídeo (opcional)</label>
+          <label for="video_url">{{ t('URL do vídeo (opcional)') }}</label>
           <input type="url" id="video_url" name="video_url" value="{{ form.video_url }}" placeholder="https://...">
-          <small class="muted">Link para assistir à aula na plataforma (http/https).</small>
+          <small class="muted">{{ t('Link para assistir à aula na plataforma (http/https).') }}</small>
         </div>
       </div>
       <div class="field">
-        <label for="tags">Tags (opcional)</label>
-        <input type="text" id="tags" name="tags" value="{{ form.tags }}" placeholder="aws, serverless, aula">
-        <small class="muted">Separe por vírgula.</small>
+        <label for="tags">{{ t('Tags (opcional)') }}</label>
+        <input type="text" id="tags" name="tags" value="{{ form.tags }}" placeholder="{{ t('aws, serverless, aula') }}">
+        <small class="muted">{{ t('Separe por vírgula.') }}</small>
       </div>
     </div>
   </fieldset>
 
   <div class="info-box">
-    Ao adicionar, a fonte é convertida para Markdown, salva em <code>conhecimento/fontes/</code> e indexada automaticamente
-    (incremental por hash). O texto convertido pode ser editado à mão depois em <code>conteudo.md</code> e reindexado.
+    {{ t('Ao adicionar, a fonte é convertida para Markdown, salva em') }} <code>conhecimento/fontes/</code> {{ t('e indexada automaticamente (incremental por hash). O texto convertido pode ser editado à mão depois em') }} <code>conteudo.md</code> {{ t('e reindexado.') }}
   </div>
 
   <div class="form-actions">
-    <button class="btn btn-primary btn-lg" type="submit">Adicionar à base</button>
-    <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}/conhecimento">Cancelar</a>
+    <button class="btn btn-primary btn-lg" type="submit">{{ t('Adicionar à base') }}</button>
+    <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}/conhecimento">{{ t('Cancelar') }}</a>
   </div>
 </form>
 {% endblock %}
