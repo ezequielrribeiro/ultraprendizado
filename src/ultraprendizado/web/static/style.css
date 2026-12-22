@@ -243,7 +243,7 @@ kbd {
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .field label { font-weight: 600; font-size: 0.9rem; }
 .field-inline { margin-top: 12px; max-width: 420px; }
-input[type="text"], input[type="number"], input[type="date"], input[type="file"], select, textarea {
+input[type="text"], input[type="number"], input[type="date"], input[type="file"], input[type="password"], input[type="url"], select, textarea {
   width: 100%; padding: 9px 11px; border: 1px solid #c7d0de; border-radius: 8px;
   font: inherit; color: var(--ink); background: #fff;
 }

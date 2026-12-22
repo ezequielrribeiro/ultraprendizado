@@ -18,6 +18,7 @@
         <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">Hoje</a>
         <a href="/cursos" class="{% if request.url.path.startswith('/cursos') %}active{% endif %}">Cursos</a>
         <a href="/novo" class="{% if request.url.path.startswith('/novo') %}active{% endif %}">Novo curso</a>
+        <a href="/configuracoes" class="{% if request.url.path.startswith('/configuracoes') %}active{% endif %}">Configurações</a>
       </nav>
     </div>
   </header>

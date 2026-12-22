@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Configurações{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Configurações</h1>
+    <p class="muted">Defina os valores do arquivo <code>.env</code> usado por esta instalação.</p>
+  </div>
+</div>
+
+{% if form_error %}<div class="flash flash-error" role="alert">{{ form_error }}</div>{% endif %}
+{% if config_locked %}
+<div class="flash flash-warning" role="status">
+  Esta instância não está associada a um arquivo <code>.env</code>; as alterações não podem ser salvas.
+</div>
+{% endif %}
+{% if env_override_labels %}
+<div class="flash flash-warning" role="status">
+  Variáveis de ambiente do sistema têm precedência sobre o <code>.env</code> para:
+  {{ env_override_labels | join(', ') }}. Os valores exibidos abaixo refletem o ambiente até que essas variáveis sejam removidas.
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="metric-line">
+    <span><strong>Arquivo .env:</strong> <code>{{ env_file or 'não associado' }}</code>{% if env_file and not env_file_exists %} (ausente; será criado ao salvar){% endif %}</span>
+    <span><strong>Dados:</strong> <code>{{ data_dir_display }}</code></span>
+    <span><strong>IA:</strong> {{ provider_name }}{% if ai_available %} · ativa{% else %} · modo manual{% endif %}</span>
+  </div>
+  {% if provider_error %}<div class="info-box">{{ provider_error }}</div>{% endif %}
+  <p class="small muted">
+    Alterações de IA e da base de conhecimento valem ao salvar. Host, porta e pasta de dados exigem reiniciar o servidor.
+  </p>
+</div>
+
+<form method="post" action="/configuracoes" class="card form-card">
+  <fieldset>
+    <legend>Servidor</legend>
+    <div class="field-row">
+      <div class="field">
+        <label for="host">Host <span class="badge badge-state-warn">requer reinício</span></label>
+        <input type="text" id="host" name="host" value="{{ values['host'] }}" placeholder="127.0.0.1">
+        <small class="muted">Endereço de escuta do servidor local.</small>
+      </div>
+      <div class="field">
+        <label for="port">Porta <span class="badge badge-state-warn">requer reinício</span></label>
+        <input type="number" id="port" name="port" min="1" max="65535" value="{{ values['port'] }}">
+        <small class="muted">Porta HTTP (padrão 8000).</small>
+      </div>
+    </div>
+    <div class="field">
+      <label for="data_dir">Pasta de dados <span class="badge badge-state-warn">requer reinício</span></label>
+      <input type="text" id="data_dir" name="data_dir" value="{{ values['data_dir'] }}">
+      <small class="muted">Onde ficam cursos, histórico e tarefas pendentes.</small>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Provedor de IA</legend>
+    <div class="field-row">
+      <div class="field">
+        <label for="llm_provider">Provedor</label>
+        <select id="llm_provider" name="llm_provider">
+          <option value="manual" {% if values['llm_provider'] == 'manual' %}selected{% endif %}>manual (Manual Bridge)</option>
+          <option value="gemini" {% if values['llm_provider'] == 'gemini' %}selected{% endif %}>gemini</option>
+          <option value="openai_compat" {% if values['llm_provider'] == 'openai_compat' %}selected{% endif %}>openai_compat</option>
+          <option value="ollama" {% if values['llm_provider'] == 'ollama' %}selected{% endif %}>ollama</option>
+        </select>
+        <small class="muted">No modo manual, o prompt é gerado para copiar e colar em qualquer LLM.</small>
+      </div>
+      <div class="field">
+        <label for="llm_model">Modelo</label>
+        <input type="text" id="llm_model" name="llm_model" value="{{ values['llm_model'] }}" placeholder="ex.: gemini-2.5-flash, gpt-4o-mini, llama3.1">
+        <small class="muted">Obrigatório para gemini, openai_compat e ollama.</small>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="llm_base_url">URL base (opcional)</label>
+        <input type="url" id="llm_base_url" name="llm_base_url" value="{{ values['llm_base_url'] }}" placeholder="https://... ou http://localhost:11434">
+        <small class="muted">Sobrescreve o endpoint padrão do provedor.</small>
+      </div>
+      <div class="field">
+        <label for="llm_timeout_seconds">Timeout (segundos)</label>
+        <input type="number" id="llm_timeout_seconds" name="llm_timeout_seconds" min="1" max="3600" step="1" value="{{ values['llm_timeout_seconds'] }}">
+        <small class="muted">Tempo máximo de espera das chamadas de IA.</small>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="gemini_api_key">Chave do Gemini</label>
+        <input type="password" id="gemini_api_key" name="gemini_api_key" value="" autocomplete="off"
+               placeholder="{% if has_gemini_key %}•••••••• (configurada){% else %}Não definida{% endif %}">
+        <small class="muted">Deixe em branco para manter a chave atual. O valor salvo nunca é exibido.</small>
+        {% if has_gemini_key %}
+        <label class="check-inline"><input type="checkbox" name="remove_gemini_api_key" value="true"> Remover chave do Gemini</label>
+        {% endif %}
+      </div>
+      <div class="field">
+        <label for="llm_api_key">Chave da API (openai_compat)</label>
+        <input type="password" id="llm_api_key" name="llm_api_key" value="" autocomplete="off"
+               placeholder="{% if has_llm_key %}•••••••• (configurada){% else %}Não definida{% endif %}">
+        <small class="muted">Deixe em branco para manter a chave atual. O valor salvo nunca é exibido.</small>
+        {% if has_llm_key %}
+        <label class="check-inline"><input type="checkbox" name="remove_llm_api_key" value="true"> Remover chave da API</label>
+        {% endif %}
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Ingestão de material e tarefas</legend>
+    <div class="field-row">
+      <div class="field">
+        <label for="max_material_chars">Limite de caracteres do material</label>
+        <input type="number" id="max_material_chars" name="max_material_chars" min="1000" max="1000000" value="{{ values['max_material_chars'] }}">
+      </div>
+      <div class="field">
+        <label for="max_upload_mb">Limite de upload (MB)</label>
+        <input type="number" id="max_upload_mb" name="max_upload_mb" min="1" max="500" value="{{ values['max_upload_mb'] }}">
+      </div>
+      <div class="field">
+        <label for="task_ttl_days">Validade das tarefas (dias)</label>
+        <input type="number" id="task_ttl_days" name="task_ttl_days" min="1" max="365" value="{{ values['task_ttl_days'] }}">
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Base de conhecimento</legend>
+    <div class="field-row">
+      <div class="field">
+        <label for="embedding_provider">Provedor de embeddings</label>
+        <select id="embedding_provider" name="embedding_provider">
+          <option value="none" {% if values['embedding_provider'] == 'none' %}selected{% endif %}>none (busca lexical BM25)</option>
+          <option value="local" {% if values['embedding_provider'] == 'local' %}selected{% endif %}>local (BM25 + embeddings)</option>
+        </select>
+        <small class="muted">O modo local exige o extra <code>embeddings</code> (sentence-transformers).</small>
+      </div>
+      <div class="field">
+        <label for="embedding_device">Dispositivo dos embeddings</label>
+        <input type="text" id="embedding_device" name="embedding_device" value="{{ values['embedding_device'] }}" placeholder="cpu">
+      </div>
+    </div>
+    <div class="field">
+      <label for="embedding_model">Modelo de embeddings</label>
+      <input type="text" id="embedding_model" name="embedding_model" value="{{ values['embedding_model'] }}">
+      <small class="muted">Trocar o modelo exige reindexar a base dos cursos.</small>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="knowledge_chunk_size">Tamanho do chunk (caracteres)</label>
+        <input type="number" id="knowledge_chunk_size" name="knowledge_chunk_size" min="80" max="10000" value="{{ values['knowledge_chunk_size'] }}">
+      </div>
+      <div class="field">
+        <label for="knowledge_chunk_overlap">Sobreposição do chunk</label>
+        <input type="number" id="knowledge_chunk_overlap" name="knowledge_chunk_overlap" min="0" value="{{ values['knowledge_chunk_overlap'] }}">
+        <small class="muted">No máximo metade do tamanho do chunk.</small>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="knowledge_top_k">Trechos por busca (top-k)</label>
+        <input type="number" id="knowledge_top_k" name="knowledge_top_k" min="1" max="50" value="{{ values['knowledge_top_k'] }}">
+      </div>
+      <div class="field">
+        <label for="knowledge_max_context_chars">Máximo de contexto (caracteres)</label>
+        <input type="number" id="knowledge_max_context_chars" name="knowledge_max_context_chars" min="500" max="100000" value="{{ values['knowledge_max_context_chars'] }}">
+      </div>
+    </div>
+    <div class="field">
+      <label class="check-inline">
+        <input type="checkbox" id="knowledge_in_llm" name="knowledge_in_llm" value="true" {% if values['knowledge_in_llm'] == 'true' %}checked{% endif %}>
+        Fornecer trechos da base automaticamente ao gerar guia e avaliar respostas abertas
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="form-actions">
+    <button class="btn btn-primary btn-lg" type="submit" {% if config_locked %}disabled{% endif %}>Salvar configurações</button>
+    <a class="btn btn-ghost" href="/">Voltar</a>
+  </div>
+</form>
+{% endblock %}

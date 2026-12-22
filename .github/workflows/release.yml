@@ -1,0 +1,48 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Provisionar Python
+        run: uv python install 3.12
+
+      - name: Instalar dependências
+        run: uv sync --dev --python 3.12
+
+      - name: Lint
+        run: uv run --python 3.12 ruff check src tests
+
+      - name: Testes
+        run: uv run --python 3.12 pytest -q
+
+      - name: Montar artefatos
+        run: uv run --python 3.12 python scripts/release.py --clean
+
+      - name: Smoke do instalador (dry-run)
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\dist\install.ps1 -DryRun -From .\dist
+
+      - name: Publicar release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $files = (Get-ChildItem dist -File).FullName
+          gh release create $tag $files --title $tag --generate-notes

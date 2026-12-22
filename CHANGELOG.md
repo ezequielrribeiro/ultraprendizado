@@ -7,6 +7,27 @@ projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+Versão de configuração e distribuição: tela de configurações, instalador
+Windows com atualização pela CLI e publicação automatizada de releases.
+
+### Adicionado
+
+- **Tela de configurações (`/configuracoes`)**: edita os valores do `.env` (servidor, IA, ingestão, base de conhecimento) com validação; segredos são mascarados (campo em branco mantém, opção dedicada remove); aplica IA e parâmetros da base ao salvar, mantendo aviso de reinício para `HOST`, `PORT` e `DATA_DIR`, aviso de reindexação ao trocar embeddings e alerta quando variáveis do sistema sobrescrevem o `.env`.
+- **Leitura/gravação incremental do `.env`** preservando comentários, ordem e chaves desconhecidas, com escrita atômica.
+- **Resolução de configuração e state dir**: `ULTRAPRENDIZADO_ENV_FILE` e `ULTRAPRENDIZADO_HOME`; instalado usa `%LOCALAPPDATA%\ultraprendizado` (`.env`, `data/`, `updates/`), enquanto o checkout de desenvolvimento continua com `.env`/`./data`.
+- **CLI**: `--version`, `init` (cria `.env` e `data/` sem sobrescrever), `doctor [--json]` e `update [--check|--dry-run|--from|--version|--rollback]`.
+- **Update pela CLI**: lê o `release.json` mais recente do GitHub (ou bundle local/HTTPS alternativo), valida SHA-256 de wheel e instalador, guarda a versão anterior em `updates/previous`, preserva o extra `sentence-transformers`, roda `doctor` e delega a troca ao `install.ps1 -Update` em processo separado no Windows (log/PID em `updates/`). `--check` retorna 0/2/1.
+- **Instalador Windows (`install.ps1`)**: garante `uv` e Python 3.12, instala via `uv tool install`, adiciona ao PATH, cria a configuração com `init`, valida com `doctor`, aceita `-From`, `-Version`, `-Update`, `-Embeddings`, `-DryRun` e grava `updates/last-status.json`.
+- **Release**: `scripts/release.py` (wheel, sdist, `install.ps1`, `release.json` com hashes e `SHA256SUMS`) e workflow `.github/workflows/release.yml` para tags `v*`, com smoke do instalador em `-DryRun`.
+
+### Alterado
+
+- `start` imprime o `.env` em uso; `list`, `backup` e comandos `conhecimento` usam o `.env` resolvido pela mesma regra da tela de configurações.
+- `.env.example` documenta as novas variáveis (`ENV_FILE`, `HOME`, `RELEASE_URL`) e a tela `/configuracoes`.
+- README com instalação Windows, estado da instalação, tela de configurações, CLI e seção de atualização.
+
 ## [0.1.0] - 2026-12-21
 
 Primeira versão pública do **ultraprendizado**, motor de estudo ativo e

@@ -22,6 +22,7 @@ A partir da **V2**, cada curso tem uma **Base de Conhecimento** própria (fontes
 - [Dados e backup](#dados-e-backup)
 - [Regras de negócio](#regras-de-negócio)
 - [CLI](#cli)
+- [Atualização](#atualização)
 - [Testes e qualidade](#testes-e-qualidade)
 - [Limitações atuais](#limitações-atuais)
 
@@ -29,10 +30,57 @@ A partir da **V2**, cada curso tem uma **Base de Conhecimento** própria (fontes
 
 ## Requisitos e instalação
 
-- Python **3.11+** (testado em 3.15)
-- [uv](https://docs.astral.sh/uv/) (recomendado) ou `venv` + `pip`
+- Windows 10/11 para o instalador oficial (`install.ps1`, PowerShell 5.1+)
+- Python **3.11+** (testado em 3.15) — o instalador provisiona Python 3.12
+- [uv](https://docs.astral.sh/uv/) (recomendado) ou `venv` + `pip`; o instalador garante o `uv`
+- Internet para baixar `uv`, Python e os artefatos da release
 
-### Com uv (recomendado)
+### Instalação no Windows (recomendada)
+
+```powershell
+irm https://github.com/ezequielrribeiro/ultraprendizado/releases/latest/download/install.ps1 | iex
+```
+
+O instalador executa, nesta ordem:
+
+1. garante o `uv` (winget ou instalador oficial) e provisiona Python 3.12;
+2. lê o `release.json` da última release do GitHub (ou de um bundle local informado em `-From`);
+3. baixa o wheel e o `install.ps1` do release e confere os SHA-256;
+4. instala com `uv tool install --python 3.12` e adiciona o binário ao PATH do usuário;
+5. roda `ultraprendizado init` (cria `.env` e `data/` em `%LOCALAPPDATA%\ultraprendizado` sem sobrescrever nada) e `ultraprendizado doctor`.
+
+| Opção | Efeito |
+|---|---|
+| `-From <dir\|url>` | usa um bundle local (pasta com `release.json` + wheel + `install.ps1`) ou outra URL HTTPS de manifesto em vez da última release |
+| `-Version <x>` | exige que o manifesto seja exatamente a versão informada |
+| `-Update` | modo de atualização usado por `ultraprendizado update` (não sobrescreve `.env`/`data`) |
+| `-Embeddings` | instala também `sentence-transformers` (busca híbrida local); updates preservam o extra |
+| `-DryRun` | mostra o que seria feito, sem baixar/instalar nem alterar o estado |
+| `-StatusFile <arquivo>` | onde gravar o status final (padrão: `<state_dir>\updates\last-status.json`) |
+
+Instalação local a partir do checkout (gera os artefatos em `dist/`):
+
+```powershell
+uv run python scripts/release.py --clean
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -From .\dist
+```
+
+### Onde ficam configuração e dados
+
+Instalado, o ultraprendizado usa a state dir `%LOCALAPPDATA%\ultraprendizado` (ou `ULTRAPRENDIZADO_HOME`):
+
+| Caminho | Conteúdo |
+|---|---|
+| `.env` | configuração criada por `ultraprendizado init` (edite pela tela `/configuracoes` ou à mão) |
+| `data/` | cursos, histórico, simulados, tarefas e base de conhecimento (`ULTRAPRENDIZADO_DATA_DIR`) |
+| `updates/<versão>/` | wheel, `release.json` e `install.ps1` verificados da versão (usados no `--rollback`) |
+| `updates/previous/` | bundle da versão anterior guardada antes de atualizar |
+| `updates/update-<versão>.log` / `.pid` | log e PID do instalador destacado no Windows |
+| `updates/last-status.json` | resultado do último install/update (`version`, `exit`, `finished`, `error`, `at`) |
+
+No checkout de desenvolvimento, o `.env` e `./data` do diretório atual continuam sendo usados (a precedência está em [Configuração](#configuração-env)).
+
+### Desenvolvimento (uv)
 
 ```powershell
 uv sync --dev
@@ -59,11 +107,23 @@ ultraprendizado start --open
 
 ## Configuração (.env)
 
-Copie `.env.example` para `.env` e ajuste. Todas as variáveis usam o prefixo `ULTRAPRENDIZADO_`; as chaves de API também aceitam `GEMINI_API_KEY` e `LLM_API_KEY` sem prefixo.
+Copie `.env.example` para `.env` e ajuste — ou use a tela **Configurações** (`/configuracoes`) no app. Todas as variáveis usam o prefixo `ULTRAPRENDIZADO_`; as chaves de API também aceitam `GEMINI_API_KEY` e `LLM_API_KEY` sem prefixo.
+
+Ordem de resolução do `.env`: caminho explícito / `ULTRAPRENDIZADO_ENV_FILE` → `.env` do checkout do ultraprendizado (desenvolvimento) → `%LOCALAPPDATA%\ultraprendizado\.env` → `.env` do diretório atual (compatibilidade quando a state dir ainda não foi inicializada). Variáveis de ambiente do sistema têm precedência sobre o `.env`; a tela de configurações avisa quais campos estão sendo sobrescritos pelo ambiente.
+
+Na tela `/configuracoes`:
+
+- os valores são validados antes de gravar e o `.env` é atualizado preservando comentários, ordem e chaves desconhecidas;
+- chaves de API nunca são reexibidas: deixe o campo em branco para manter a atual ou marque a opção de remover;
+- IA e parâmetros da base de conhecimento passam a valer **ao salvar**; `HOST`, `PORT` e `DATA_DIR` mostram aviso de que exigem reiniciar o servidor;
+- mudar provedor/modelo/dispositivo de embeddings avisa que a base dos cursos deve ser reindexada.
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `ULTRAPRENDIZADO_DATA_DIR` | `./data` | Onde ficam cursos, histórico, simulados e tarefas pendentes |
+| `ULTRAPRENDIZADO_ENV_FILE` | — | Caminho explícito do arquivo `.env` |
+| `ULTRAPRENDIZADO_HOME` | `%LOCALAPPDATA%\ultraprendizado` | State dir da instalação (`.env`, `data/`, `updates/`) |
+| `ULTRAPRENDIZADO_RELEASE_URL` | `release.json` mais recente do GitHub | Manifesto alternativo usado por `ultraprendizado update --from`/padrão |
+| `ULTRAPRENDIZADO_DATA_DIR` | `./data` (ou `<state_dir>\data` no `init`) | Onde ficam cursos, histórico, simulados e tarefas pendentes |
 | `ULTRAPRENDIZADO_HOST` | `127.0.0.1` | Endereço de escuta do servidor |
 | `ULTRAPRENDIZADO_PORT` | `8000` | Porta do servidor |
 | `ULTRAPRENDIZADO_LLM_PROVIDER` | `manual` | `manual`, `gemini`, `openai_compat` ou `ollama` |
@@ -98,7 +158,7 @@ ultraprendizado start --reload   # desenvolvimento
 python -m ultraprendizado start
 ```
 
-Sem nenhuma chave configurada, o app inicia em **modo manual** e mostra `IA: manual` no rodapé.
+O comando imprime a versão, o `.env` em uso, a pasta de dados e o provedor de IA. Sem nenhuma chave configurada, o app inicia em **modo manual** e mostra `IA: manual` no rodapé. A tela **Configurações** fica em `/configuracoes`.
 
 ---
 
@@ -338,15 +398,42 @@ Qualidade `q` inteira de 0 a 5. O fator de facilidade é atualizado primeiro (pa
 ## CLI
 
 ```powershell
+ultraprendizado --version             # mostra a versão instalada
 ultraprendizado start [--host 127.0.0.1] [--port 8000] [--reload] [--open]
 ultraprendizado list                 # cursos + progresso resumido
 ultraprendizado backup [saida.zip]   # compacta cursos/ (padrão: ./ultraprendizado-backup-<data>.zip)
+ultraprendizado init                  # cria .env e data/ na state dir (idempotente)
+ultraprendizado doctor [--json]       # diagnóstico de instalação/configuração/dados (exit 1 se houver erro)
+
+ultraprendizado update [--check] [--dry-run] [--rollback] [--version X] [--from <dir|url>]
 
 ultraprendizado conhecimento status [--curso <id>]
 ultraprendizado conhecimento buscar "consulta" --curso <id> [--top-k N] [--tipo fonte|nota] [--modulo <mid>] [--json]
 ultraprendizado conhecimento reindexar [--curso <id>] [--full]
 ultraprendizado conhecimento verificar --curso <id>
 ```
+
+`doctor` verifica Python, `.env` carregado, escrita na pasta de dados, configuração do provedor de IA (sem chamar a API), disponibilidade do extra de embeddings quando `EMBEDDING_PROVIDER=local` e os assets web.
+
+---
+
+## Atualização
+
+```powershell
+ultraprendizado update --check          # compara instalada x última release
+ultraprendizado update                  # baixa, confere SHA-256, instala e roda doctor
+ultraprendizado update --dry-run        # mostra o que faria
+ultraprendizado update --from .\dist    # usa bundle local ou manifesto HTTPS alternativo
+ultraprendizado update --version 0.2.0  # exige uma versão específica do manifesto
+ultraprendizado update --rollback       # reinstala a versão guardada em updates\previous\
+```
+
+- `--check` retorna `0` se estiver em dia, `2` se houver atualização disponível e `1` em caso de erro.
+- O manifesto padrão é `https://github.com/ezequielrribeiro/ultraprendizado/releases/latest/download/release.json` (override por `ULTRAPRENDIZADO_RELEASE_URL`); remoto só aceita HTTPS e todo artefato é validado por SHA-256.
+- O wheel e o `install.ps1` baixados ficam em `<state_dir>\updates\<versão>`; antes de atualizar, o bundle atual é copiado para `<state_dir>\updates\previous`.
+- No Windows o update delega ao `install.ps1 -Update` em um processo separado (`updates\update-<versão>.log` e `.pid`), porque o executável/servidor em uso pode manter arquivos abertos; se o servidor `ultraprendizado start` estiver rodando, encerre-o antes de atualizar caso o instalador não consiga substituir os arquivos.
+- O extra `sentence-transformers` é preservado automaticamente quando estava instalado.
+- `init`, `doctor` e updates nunca sobrescrevem `.env` ou `data/` existentes.
 
 ---
 
@@ -361,6 +448,8 @@ A suíte cobre SM-2, métricas derivadas, validação de modelos, storage atômi
 
 Da V2 (base de conhecimento): conversão de SRT/VTT (incluindo legendas rolantes, speakers e pausas), chunking Markdown/PDF com overlap, BM25 puro, frontmatter de notas (round-trip e edição manual), CRUD de fontes/notas, busca lexical e híbrida (com `FakeEmbedder` — sem baixar modelos nos testes), fusão RRF, fallback quando embeddings faltam/falham, detecção de modelo trocado, reindexação incremental vs. `full`, índice corrompido, verificação, consultas com validação de rótulos citados, integração com guia/avaliação (checkbox e proveniência), fallback lexical com `embedding_provider=local` sem o extra instalado, CLI e backup/restauração.
 
+Da V3 (configuração e distribuição): leitura/gravação incremental do `.env` preservando comentários e aspas, resolução de caminho/state dir, tela `/configuracoes` (validação, segredos mascarados, aplicação ao vivo de IA/base, avisos de reinício e de variáveis de ambiente), `init`/`doctor`/`--version`, validação de manifesto e SHA-256 do update, rollback, delegação Windows do instalador e geração de `release.json`/`SHA256SUMS`.
+
 ---
 
 ## Limitações atuais
@@ -374,6 +463,8 @@ Da V2 (base de conhecimento): conversão de SRT/VTT (incluindo legendas rolantes
 - Erros de simulado são classificados uma vez (em lote); reclassificação e geração automática de drills ficam para versões futuras.
 - Sem sincronização mobile, multiusuário, autenticação ou edição de itens pela interface (edite os arquivos manualmente se precisar).
 - Adaptadores nativos apenas para Gemini; OpenAI/Anthropic/outros via endpoint OpenAI-compatible ou Ollama.
+- O instalador oficial (`install.ps1`) e a delegação do `update` são para Windows; em Linux/macOS use a instalação via `uv`/`pip` (o `update` em processo funciona onde houver `uv` no PATH).
+- A tela de configurações edita o `.env` local sem autenticação adicional; o servidor deve continuar restrito a loopback (`127.0.0.1`).
 
 > Inspiração: os padrões de índice híbrido incremental e de caderno em Markdown vêm dos packs `/rag` e `/brain` do Auto-Mate (o `/rag` é derivado de `local-rag-system`, MIT, Copyright (c) 2026 ezequielrribeiro). A implementação aqui é própria e vive dentro do `ultraprendizado`.
 

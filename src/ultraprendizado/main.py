@@ -19,7 +19,7 @@ from markdown_it import MarkdownIt
 from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .config import Settings
+from .config import Settings, load_settings, resolve_env_file
 from .core.exam import ExamError, ExamService
 from .core.ingest import build_evaluation_payload, build_guide_payload
 from .core.knowledge.embeddings import build_embedding_provider
@@ -62,10 +62,21 @@ from .core.study import (
     StudyService,
     format_objective_answer,
 )
+from .envfile import write_env_file
 from .llm.base import ProviderConfigError
 from .llm.parsing import ResponseFormatError
 from .llm.providers import build_provider
 from .llm.tasks import TaskService, TaskValidationError
+from .settings_form import (
+    FIELD_LABELS,
+    SECRET_FIELDS,
+    SETTINGS_FIELD_NAMES,
+    SettingsFormError,
+    display_values,
+    has_secret,
+    overridden_fields,
+    parse_settings_form,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -259,8 +270,17 @@ def _read_guide_provenance(storage: Storage, course_id: str, module_id: str) -> 
 # ---------------------------------------------------------------------------
 
 
-def create_app(settings: Settings | None = None, *, now_fn: Callable[[], datetime] | None = None) -> FastAPI:
-    settings = settings or Settings()
+def create_app(
+    settings: Settings | None = None,
+    *,
+    now_fn: Callable[[], datetime] | None = None,
+    env_file: Path | str | None = None,
+) -> FastAPI:
+    if settings is None:
+        settings = load_settings(env_file)
+        env_path: Path | None = settings.env_file_path or resolve_env_file(env_file)
+    else:
+        env_path = Path(env_file).expanduser() if env_file is not None else settings.env_file_path
     storage = Storage(settings.data_dir)
     study = StudyService(storage, now_fn=now_fn)
     exam_service = ExamService(storage, study, now_fn=now_fn)
@@ -298,6 +318,7 @@ def create_app(settings: Settings | None = None, *, now_fn: Callable[[], datetim
 
     app = FastAPI(title="ultraprendizado", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
+    app.state.env_file = env_path
     app.state.storage = storage
     app.state.study = study
     app.state.exam = exam_service
@@ -1595,6 +1616,125 @@ def create_app(settings: Settings | None = None, *, now_fn: Callable[[], datetim
             return _redirect(base, error=str(exc))
         prefix = "Reindexação completa:" if report.full else "Reindexação incremental:"
         return _redirect(base, notice=_knowledge_notice(prefix, report))
+
+    # -- Configurações (.env) ----------------------------------------------
+
+    def _data_dir_key(value: Any) -> str:
+        try:
+            return str(Path(value).expanduser().resolve())
+        except OSError:  # pragma: no cover - caminho inválido
+            return str(value)
+
+    def _settings_context(
+        request: Request,
+        *,
+        values: dict[str, str] | None = None,
+        form_error: str | None = None,
+    ) -> dict[str, Any]:
+        overrides = overridden_fields()
+        data_dir_display = _data_dir_key(settings.data_dir)
+        return ctx(
+            request,
+            env_file=str(env_path) if env_path is not None else None,
+            env_file_exists=bool(env_path is not None and env_path.exists()),
+            config_locked=env_path is None,
+            values=values if values is not None else display_values(settings),
+            env_override_labels=[FIELD_LABELS.get(field, field) for field in overrides],
+            has_gemini_key=has_secret(settings, "gemini_api_key"),
+            has_llm_key=has_secret(settings, "llm_api_key"),
+            data_dir_display=data_dir_display,
+            provider_error=task_service.provider_error,
+            form_error=form_error,
+        )
+
+    @app.get("/configuracoes", response_class=HTMLResponse)
+    def settings_page(request: Request):
+        return templates.TemplateResponse(request, "settings.html", _settings_context(request))
+
+    @app.post("/configuracoes", response_class=HTMLResponse)
+    async def settings_save(request: Request):
+        nonlocal settings
+        if env_path is None:
+            message = "Esta instância não está associada a um arquivo .env; não é possível salvar."
+            return templates.TemplateResponse(
+                request,
+                "settings.html",
+                _settings_context(request, form_error=message),
+                status_code=400,
+            )
+        form = await request.form()
+        try:
+            _candidate, updates = parse_settings_form(form, settings)
+        except SettingsFormError as exc:
+            submitted = display_values(settings)
+            for field in SETTINGS_FIELD_NAMES:
+                if field in SECRET_FIELDS:
+                    submitted[field] = ""
+                elif field in form:
+                    submitted[field] = str(form[field])
+                elif field == "knowledge_in_llm":
+                    submitted[field] = "false"
+            return templates.TemplateResponse(
+                request,
+                "settings.html",
+                _settings_context(request, values=submitted, form_error=str(exc)),
+                status_code=400,
+            )
+        try:
+            write_env_file(env_path, updates)
+        except OSError as exc:
+            message = f"Não foi possível gravar {env_path}: {exc}"
+            return templates.TemplateResponse(
+                request,
+                "settings.html",
+                _settings_context(request, form_error=message),
+                status_code=400,
+            )
+        old_settings = settings
+        new_settings = load_settings(env_path)
+        settings = new_settings
+        app.state.settings = new_settings
+
+        restart_labels: list[str] = []
+        if old_settings.host != new_settings.host:
+            restart_labels.append(FIELD_LABELS.get("host", "host"))
+        if old_settings.port != new_settings.port:
+            restart_labels.append(FIELD_LABELS.get("port", "porta"))
+        if _data_dir_key(old_settings.data_dir) != _data_dir_key(new_settings.data_dir):
+            restart_labels.append(FIELD_LABELS.get("data_dir", "pasta de dados"))
+
+        try:
+            new_provider = build_provider(new_settings)
+            provider_error_message = None
+        except ProviderConfigError as exc:
+            new_provider = None
+            provider_error_message = (
+                f"IA não configurada ({exc}). Use o modo manual: copie o prompt e cole a resposta."
+            )
+        task_service.provider = new_provider
+        task_service.provider_error = provider_error_message
+        task_service.ttl_days = new_settings.task_ttl_days
+
+        knowledge.embedder = build_embedding_provider(new_settings)
+        knowledge.chunk_size = max(80, int(new_settings.knowledge_chunk_size))
+        knowledge.chunk_overlap = max(
+            0, min(int(new_settings.knowledge_chunk_overlap), knowledge.chunk_size // 2)
+        )
+        knowledge.top_k = max(1, int(new_settings.knowledge_top_k))
+        knowledge.max_context_chars = max(500, int(new_settings.knowledge_max_context_chars))
+        knowledge.max_upload_mb = max(1, int(new_settings.max_upload_mb))
+
+        notices = ["Configurações salvas."]
+        if restart_labels:
+            notices.append("Reinicie o servidor para aplicar: " + ", ".join(restart_labels) + ".")
+        embeddings_changed = (
+            old_settings.embedding_provider != new_settings.embedding_provider
+            or old_settings.embedding_model != new_settings.embedding_model
+            or old_settings.embedding_device != new_settings.embedding_device
+        )
+        if embeddings_changed:
+            notices.append("Se o modelo de embeddings mudou, reindexe a base de conhecimento dos cursos.")
+        return _redirect("/configuracoes", notice=" ".join(notices))
 
     # -- Backup -------------------------------------------------------------
 
