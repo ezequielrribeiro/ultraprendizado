@@ -7,6 +7,17 @@ projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
+Correção da exclusão de cursos na interface.
+
+### Corrigido
+
+- **Botão "Excluir definitivamente" preso em desabilitado**: o formulário de exclusão agora exibe mensagem dinâmica quando o título digitado não coincide com o título do curso (inclusive alertando sobre diferenças de grafia), com estado visual de conferência; a comparação normaliza Unicode (NFC), espaços e maiúsculas/minúsculas no navegador e no servidor.
+- **Fallback sem JavaScript/JS antigo em cache**: o botão não nasce mais `disabled` no HTML (o JS o desabilita no carregamento quando necessário); mesmo sem JS ou com `app.js` antigo em cache, o clique chega ao servidor, que valida o título e devolve erro claro. O campo também desativa corretor ortográfico e autocapitalização.
+- **Cache de assets estáticos**: CSS, JS, HTMX e favicon passam a usar `?v=<versão>` na URL e as respostas de `/static/` enviam `Cache-Control: no-cache`, evitando que o navegador continue usando `app.js` de uma versão anterior após atualizar o app.
+- Testes de integração cobrindo o fallback do botão, as mensagens de divergência, a normalização Unicode no servidor, as URLs versionadas e o cabeçalho `Cache-Control`.
+
 ## [0.3.0] - 2026-12-22
 
 Versão de usabilidade e internacionalização: exclusão definitiva de cursos,

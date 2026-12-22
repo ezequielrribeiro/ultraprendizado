@@ -437,3 +437,7 @@ textarea:focus, input:focus, select:focus { outline: 3px solid #c7d7fd; border-c
 }
 body.has-progress { cursor: progress; }
 form.is-submitting { pointer-events: none; }
+
+.field-hint { margin: 6px 0 0; font-size: 0.85rem; color: var(--muted); }
+.field-hint.is-error { color: var(--danger); font-weight: 600; }
+.field-hint.is-ok { color: var(--ok); font-weight: 600; }

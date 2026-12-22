@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t('Hoje') }}{% endblock %} · {{ app_name }}</title>
-  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}?v={{ app_version }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}?v={{ app_version }}">
 </head>
 <body data-msg-copied="{{ t('Copiado!') }}" data-msg-copy-fallback="{{ t('Selecione e copie (Ctrl+C)') }}" data-msg-exam-confirm="{{ t('Entregar o simulado agora? Questões em branco contam como erro na nota.') }}">
   <header class="site-header">
@@ -53,7 +53,7 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
-  <script src="{{ url_for('static', path='app.js') }}" defer></script>
+  <script src="{{ url_for('static', path='htmx.min.js') }}?v={{ app_version }}" defer></script>
+  <script src="{{ url_for('static', path='app.js') }}?v={{ app_version }}" defer></script>
 </body>
 </html>

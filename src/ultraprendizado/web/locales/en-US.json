@@ -685,5 +685,7 @@
   "Insight": "Insight",
   "Referência": "Reference",
   "aws, serverless, aula": "aws, serverless, lesson",
-  "aws, computação, prova": "aws, computing, exam"
+  "aws, computação, prova": "aws, computing, exam",
+  "O título digitado não coincide com o título do curso.": "The typed title does not match the course title.",
+  "Título confere. Você pode excluir.": "Title matches. You can delete."
 }

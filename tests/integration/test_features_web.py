@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import unicodedata
+
 from fastapi.testclient import TestClient
 
 from tests.conftest import FakeProvider, create_course_via_bridge, exam_draft, skill_draft
+from ultraprendizado import __version__
 from ultraprendizado.config import load_settings
 from ultraprendizado.envfile import parse_env_text
 from ultraprendizado.main import create_app
@@ -44,8 +47,18 @@ def test_delete_course_page_requires_exact_title_and_removes_everything(client, 
         'data-course-title="Curso Excluir"',
         "Excluir definitivamente",
         "Excluir curso",
+        'data-delete-status aria-live="polite"',
+        "O botão de exclusão é habilitado somente quando o título coincide.",
+        'data-msg-mismatch="O título digitado não coincide com o título do curso."',
+        'data-msg-match="Título confere. Você pode excluir."',
     ):
         assert fragment in page.text
+    # o botão não nasce desabilitado no HTML: sem JS (ou com JS em cache antigo) o servidor ainda valida
+    assert "data-delete-submit disabled" not in page.text
+    assert "data-delete-submit" in page.text
+    assert f"app.js?v={__version__}" in page.text
+    assert f"style.css?v={__version__}" in page.text
+    assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
     assert "Curso Excluir" in client.get(f"/cursos/{cid}").text
     assert f'href="/cursos/{cid}/excluir"' in client.get("/cursos").text
 
@@ -79,6 +92,20 @@ def test_delete_course_page_requires_exact_title_and_removes_everything(client, 
 def test_delete_course_not_found_returns_404(client):
     assert client.get("/cursos/nao-existe/excluir").status_code == 404
     assert client.post("/cursos/nao-existe/excluir", data={"confirm_title": "x"}).status_code == 404
+
+
+def test_delete_course_server_comparison_normalizes_unicode_and_case(client, storage):
+    title = "Programação Única"
+    cid = create_course_via_bridge(client, skill_draft(), mode="skill", title=title)
+    decomposed = unicodedata.normalize("NFD", title.upper())
+    response = client.post(
+        f"/cursos/{cid}/excluir",
+        data={"confirm_title": f"  {decomposed}  "},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/cursos?notice=")
+    assert not storage.course_dir(cid).exists()
 
 
 # ---------------------------------------------------------------------------

@@ -9,7 +9,11 @@
     return (body && body.getAttribute(name)) || fallback;
   }
   function normalizeText(value) {
-    return String(value || "")
+    var text = String(value || "");
+    if (typeof text.normalize === "function") {
+      text = text.normalize("NFC");
+    }
+    return text
       .trim()
       .replace(/\s+/g, " ")
       .toLowerCase();
@@ -66,13 +70,31 @@
   if (deleteForm) {
     var confirmInput = deleteForm.querySelector("[data-course-title]");
     var deleteSubmit = deleteForm.querySelector("[data-delete-submit]");
+    var deleteStatus = deleteForm.querySelector("[data-delete-status]");
     if (confirmInput && deleteSubmit) {
       var expectedTitle = normalizeText(confirmInput.getAttribute("data-course-title"));
+      var emptyMsg = deleteForm.getAttribute("data-msg-empty") || "";
+      var mismatchMsg = deleteForm.getAttribute("data-msg-mismatch") || "";
+      var matchMsg = deleteForm.getAttribute("data-msg-match") || "";
       var syncDeleteButton = function () {
         var typed = normalizeText(confirmInput.value);
-        deleteSubmit.disabled = !typed || typed !== expectedTitle;
+        var matches = Boolean(typed) && typed === expectedTitle;
+        deleteSubmit.disabled = !matches;
+        if (deleteStatus) {
+          deleteStatus.classList.remove("is-error", "is-ok");
+          if (!typed) {
+            deleteStatus.textContent = emptyMsg;
+          } else if (matches) {
+            deleteStatus.textContent = matchMsg;
+            deleteStatus.classList.add("is-ok");
+          } else {
+            deleteStatus.textContent = mismatchMsg;
+            deleteStatus.classList.add("is-error");
+          }
+        }
       };
       confirmInput.addEventListener("input", syncDeleteButton);
+      confirmInput.addEventListener("change", syncDeleteButton);
       syncDeleteButton();
     }
   }

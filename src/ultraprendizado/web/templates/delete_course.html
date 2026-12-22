@@ -24,15 +24,19 @@
     <li>{{ t('Base de conhecimento do curso (fontes, notas e índice)') }}</li>
   </ul>
 
-  <form method="post" action="/cursos/{{ roadmap.id }}/excluir" data-delete-form>
+  <form method="post" action="/cursos/{{ roadmap.id }}/excluir" data-delete-form
+        data-msg-empty="{{ t('O botão de exclusão é habilitado somente quando o título coincide.') }}"
+        data-msg-mismatch="{{ t('O título digitado não coincide com o título do curso.') }}"
+        data-msg-match="{{ t('Título confere. Você pode excluir.') }}">
     <div class="field">
       <label for="confirm_title">{{ t('Digite o título exato do curso para confirmar:') }}</label>
       <input type="text" id="confirm_title" name="confirm_title" required autocomplete="off"
+             autocapitalize="off" spellcheck="false"
              placeholder="{{ roadmap.title }}" data-course-title="{{ roadmap.title }}">
-      <small class="muted">{{ t('O botão de exclusão é habilitado somente quando o título coincide.') }}</small>
+      <p class="field-hint" data-delete-status aria-live="polite">{{ t('O botão de exclusão é habilitado somente quando o título coincide.') }}</p>
     </div>
     <div class="form-actions">
-      <button class="btn btn-danger" type="submit" data-delete-submit disabled>{{ t('Excluir definitivamente') }}</button>
+      <button class="btn btn-danger" type="submit" data-delete-submit>{{ t('Excluir definitivamente') }}</button>
       <a class="btn btn-ghost" href="/cursos/{{ roadmap.id }}">{{ t('Cancelar') }}</a>
     </div>
   </form>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import unicodedata
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
@@ -19,6 +20,7 @@ from markdown_it import MarkdownIt
 from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import __version__
 from .config import Settings, load_settings, resolve_env_file
 from .core.exam import ExamError, ExamService
 from .core.ingest import build_evaluation_payload, build_guide_payload
@@ -214,6 +216,7 @@ def _make_templates() -> Jinja2Templates:
         note_kinds=list(NoteKind),
         doc_kind_labels=DOC_KIND_LABELS,
         app_name="ultraprendizado",
+        app_version=__version__,
         t=translate,
         available_locales=list(SUPPORTED_LOCALES.items()),
     )
@@ -341,7 +344,10 @@ def create_app(
         locale = resolve_locale(request.cookies.get(LOCALE_COOKIE), request.headers.get("accept-language"))
         token = set_locale(locale)
         try:
-            return await call_next(request)
+            response = await call_next(request)
+            if request.url.path.startswith("/static/"):
+                response.headers["Cache-Control"] = "no-cache"
+            return response
         finally:
             reset_locale(token)
 
@@ -518,8 +524,8 @@ def create_app(
     @app.post("/cursos/{course_id}/excluir")
     def course_delete(request: Request, course_id: str, confirm_title: str = Form("")):
         roadmap = storage.load_roadmap(course_id)
-        expected = " ".join(roadmap.title.split())
-        provided = " ".join(confirm_title.split())
+        expected = " ".join(unicodedata.normalize("NFC", roadmap.title).split())
+        provided = " ".join(unicodedata.normalize("NFC", confirm_title).split())
         if not provided or provided.casefold() != expected.casefold():
             return _redirect(
                 f"/cursos/{course_id}/excluir",
