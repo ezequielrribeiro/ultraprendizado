@@ -22,14 +22,15 @@ def _clear_env(monkeypatch):
 
 
 def test_cli_version_and_help():
+    wide_env = {"COLUMNS": "140", "NO_COLOR": "1"}
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0
     assert result.output.strip() == f"ultraprendizado {__version__}"
-    help_result = runner.invoke(app, ["--help"])
+    help_result = runner.invoke(app, ["--help"], env=wide_env)
     assert help_result.exit_code == 0
     for command in ("start", "list", "backup", "init", "doctor", "update", "conhecimento"):
         assert command in help_result.output
-    update_help = runner.invoke(app, ["update", "--help"])
+    update_help = runner.invoke(app, ["update", "--help"], env=wide_env)
     assert update_help.exit_code == 0
     for option in ("--check", "--dry-run", "--rollback", "--from", "--version"):
         assert option in update_help.output
