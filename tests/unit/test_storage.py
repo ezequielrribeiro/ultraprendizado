@@ -233,3 +233,14 @@ def test_list_simulados_ignores_corrupted_files(storage, clock):
     sim_dir.mkdir(parents=True, exist_ok=True)
     (sim_dir / "2026-01-10-090000.json").write_text("{quebrado", encoding="utf-8")
     assert storage.list_simulados(course_id) == []
+
+
+def test_iter_courses_survives_folder_without_roadmap(storage, clock):
+    valid = make_course(storage, clock, exam_draft(), mode="exam")
+    empty = storage.cursos_dir / "sem-roadmap"
+    empty.mkdir(parents=True)
+    items = list(storage.iter_courses())
+    by_id = {cid: (roadmap, error) for cid, roadmap, error in items}
+    assert set(by_id) == {valid, "sem-roadmap"}
+    assert by_id[valid][0] is not None and by_id[valid][1] is None
+    assert by_id["sem-roadmap"][0] is None and isinstance(by_id["sem-roadmap"][1], NotFoundError)

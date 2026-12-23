@@ -167,6 +167,8 @@ python -m ultraprendizado start
 
 O comando imprime a versão, o `.env` em uso, a pasta de dados e o provedor de IA. Sem nenhuma chave configurada, o app inicia em **modo manual** e mostra `IA: manual` no rodapé. A tela **Configurações** fica em `/configuracoes`.
 
+Proteção local: o servidor só aceita requisições com `Host` de loopback (`localhost`, `127.0.0.1`, `::1`) ou do host configurado, e recusa POST/PUT/DELETE feitos por outro site (`Origin`/`Sec-Fetch-Site` divergentes). Isso bloqueia CSRF e DNS rebinding contra a interface. Ao iniciar com `--host`/`ULTRAPRENDIZADO_HOST` fora do loopback (por exemplo `0.0.0.0`), a CLI mostra um aviso: não há autenticação, então não exponha o servidor em rede pública ou compartilhada.
+
 ---
 
 ## Como usar
@@ -479,7 +481,7 @@ Da v0.3.0 (usabilidade e i18n): exclusão definitiva de curso com confirmação 
 - Sem sincronização mobile, multiusuário, autenticação ou edição de itens pela interface (edite os arquivos manualmente se precisar).
 - Adaptadores nativos apenas para Gemini; OpenAI/Anthropic/outros via endpoint OpenAI-compatible ou Ollama.
 - O instalador oficial (`install.ps1`) e a delegação do `update` são para Windows; em Linux/macOS use a instalação via `uv`/`pip` (o `update` em processo funciona onde houver `uv` no PATH).
-- A tela de configurações edita o `.env` local sem autenticação adicional; o servidor deve continuar restrito a loopback (`127.0.0.1`).
+- A tela de configurações edita o `.env` local sem autenticação adicional; o servidor deve continuar restrito a loopback (`127.0.0.1`). O `Host` e a origem dos formulários são validados, mas isso não substitui autenticação se você optar por expor o servidor.
 - A internacionalização cobre a interface web e os prompts/instruções para a IA em `pt-BR` e `en-US`; mensagens internas de domínio (diagnósticos de storage/base de conhecimento) e a CLI permanecem em português do Brasil.
 - As mensagens de andamento das chamadas ao modelo são exibidas no navegador enquanto o `POST` aguarda a resposta (não há progresso em tempo real por etapas no servidor).
 

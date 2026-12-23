@@ -362,13 +362,18 @@ class KnowledgeService:
         order: int | None = None,
         video_url: str | None = None,
         tags: list[str] | None = None,
+        auto_reindex: bool | None = None,
     ) -> SourceOperationResult:
+        reindex_now = self.auto_reindex if auto_reindex is None else auto_reindex
         with self.storage.lock(course_id):
             roadmap = self.storage.load_roadmap(course_id)
             if module_id and roadmap.module_meta(module_id) is None:
                 raise KnowledgeError(f"módulo não encontrado no curso: {module_id}")
             fontes = self._read_fontes(course_id)
             next_number = max((int(source.id.split("-")[1]) for source in fontes.fontes), default=0) + 1
+            fontes_dir = self._fontes_dir(course_id)
+            while (fontes_dir / f"src-{next_number:04d}").exists():
+                next_number += 1
             source_id = f"src-{next_number:04d}"
             title = " ".join((title or "").split())[:160]
             if not title:
@@ -426,7 +431,7 @@ class KnowledgeService:
             except BaseException:
                 shutil.rmtree(directory, ignore_errors=True)
                 raise
-            report = self.reindex(course_id) if self.auto_reindex else None
+            report = self.reindex(course_id) if reindex_now else None
             return SourceOperationResult(meta=meta, report=report)
 
     def update_source(
@@ -483,9 +488,14 @@ class KnowledgeService:
             self.storage.load_roadmap(course_id)
             fontes = self._read_fontes(course_id)
             index = self._source_index(fontes, source_id)
+            directory = self._source_dir(course_id, source_id)
+            if directory.exists():
+                try:
+                    shutil.rmtree(directory)
+                except OSError as exc:
+                    raise KnowledgeError(f"não foi possível remover os arquivos da fonte {source_id}: {exc}") from exc
             del fontes.fontes[index]
             self._write_fontes(course_id, fontes)
-            shutil.rmtree(self._source_dir(course_id, source_id), ignore_errors=True)
             return self.reindex(course_id) if self.auto_reindex else None
 
     # -- caderno de notas ---------------------------------------------------
@@ -892,8 +902,22 @@ class KnowledgeService:
             )
 
     def has_indexed_content(self, course_id: str) -> bool:
-        status = self.index_status(course_id)
-        return status.has_index and status.chunks > 0
+        """Checagem barata: lê só o manifesto do índice, sem varrer fontes/notas."""
+        self.storage.course_dir(course_id)
+        with self.storage.lock(course_id):
+            index_dir = self._index_dir(course_id)
+            manifest_path = index_dir / "manifesto.json"
+            if not manifest_path.is_file():
+                return False
+            try:
+                manifest = IndexManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError, ValidationError):
+                return False
+            if manifest.total_chunks <= 0 or not (index_dir / "chunks.json").is_file():
+                return False
+            if manifest.embedding_model is not None and not (index_dir / "vetores.npy").is_file():
+                return False
+            return True
 
     def verify_knowledge(self, course_id: str) -> KnowledgeVerifyReport:
         issues: list[str] = []

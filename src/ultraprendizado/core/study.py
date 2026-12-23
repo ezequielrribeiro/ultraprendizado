@@ -370,6 +370,7 @@ class StudyService:
         if elapsed_seconds is not None:
             elapsed_seconds = max(0.0, min(float(elapsed_seconds), 24 * 3600.0))
         ts = ts or self.now()
+        provided_attempt_id = attempt_id
         attempt_id = attempt_id or new_attempt_id()
 
         with self.storage.lock(course_id):
@@ -378,6 +379,33 @@ class StudyService:
             items = self.storage.load_items(course_id, module_id)
             index = _item_index(items, item_id)
             item = items[index]
+
+            if provided_attempt_id is not None:
+                existing = self.find_attempt(course_id, provided_attempt_id)
+                if existing is not None:
+                    if existing.get("module_id") != module_id or existing.get("item_id") != item_id:
+                        raise StudyError("attempt_id já utilizado em outro item")
+                    raw_error = existing.get("error_type")
+                    try:
+                        existing_error = ErrorType(raw_error) if raw_error else None
+                    except ValueError:
+                        existing_error = None
+                    raw_feedback = existing.get("feedback")
+                    return AttemptOutcome(
+                        attempt_id=provided_attempt_id,
+                        course_id=course_id,
+                        module_id=module_id,
+                        item_id=item_id,
+                        correct=bool(existing.get("correct")),
+                        quality=int(existing.get("quality", 0)),
+                        error_type=existing_error,
+                        interval_days=item.srs.interval_days,
+                        ease_factor=item.srs.ease_factor,
+                        reps=item.srs.reps,
+                        due_date=item.srs.due_date,
+                        feedback=raw_feedback if isinstance(raw_feedback, str) else feedback,
+                        source=str(existing.get("source", source)),
+                    )
 
             new_srs = review(item.srs, quality, ts)
             attempts = item.attempts + 1

@@ -25,7 +25,7 @@ def _client(tmp_path, clock, monkeypatch, env_content: str | None = None):
         env_path.write_text(env_content, encoding="utf-8")
     settings = load_settings(env_path)
     app = create_app(settings, now_fn=clock, env_file=env_path)
-    return TestClient(app), app, env_path
+    return TestClient(app, base_url="http://127.0.0.1"), app, env_path
 
 
 def _form_data(settings, **overrides):
@@ -221,7 +221,9 @@ def test_os_env_override_is_reported_in_page(tmp_path, clock, monkeypatch):
     )
     monkeypatch.setenv("ULTRAPRENDIZADO_PORT", "9999")
     client.close()
-    refreshed = TestClient(create_app(load_settings(env_path), now_fn=clock, env_file=env_path))
+    refreshed = TestClient(
+        create_app(load_settings(env_path), now_fn=clock, env_file=env_path), base_url="http://127.0.0.1"
+    )
     page = refreshed.get("/configuracoes")
     assert page.status_code == 200
     assert "têm precedência sobre o" in page.text
@@ -231,7 +233,7 @@ def test_os_env_override_is_reported_in_page(tmp_path, clock, monkeypatch):
 
 def test_settings_locked_without_env_file(settings, clock):
     app = create_app(settings, now_fn=clock)
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1")
     page = client.get("/configuracoes")
     assert page.status_code == 200
     assert "não está associada" in page.text

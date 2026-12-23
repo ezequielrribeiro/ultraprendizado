@@ -227,7 +227,7 @@ def test_material_upload_truncation_notice_and_full_source_saved(tmp_path, clock
     content = "PRIMEIRA PARTE " + ("x" * 60) + " PARTE FINAL EXCLUSIVA"
     settings = Settings(_env_file=None, data_dir=tmp_path / "data", llm_provider="manual", max_material_chars=40)
     app = create_app(settings, now_fn=clock)
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1")
     response = client.post(
         "/novo",
         data={"mode": "exam", "objective": "Estudar o edital", "daily_minutes": "30"},
@@ -692,7 +692,7 @@ def test_misconfigured_provider_starts_in_manual_with_notice(tmp_path, clock):
     )
     app = create_app(settings, now_fn=clock)
     assert app.state.tasks.provider is None
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1")
     home = client.get("/")
     assert home.status_code == 200 and ">manual<" in home.text
 
@@ -928,13 +928,13 @@ def test_corrupted_course_shows_friendly_errors(client, storage, clock):
 
 
 def test_state_persists_across_restart(settings, clock):
-    client1 = TestClient(create_app(settings, now_fn=clock))
+    client1 = TestClient(create_app(settings, now_fn=clock), base_url="http://127.0.0.1")
     cid = create_course_via_bridge(client1, exam_draft(), mode="exam", title="Exam Persistente")
     wrong = answer_objective(client1, cid, M1, "q-001", [0])
     attempt_id = attempt_id_from_location(wrong.headers["location"])
     client1.close()
 
-    client2 = TestClient(create_app(settings, now_fn=clock))
+    client2 = TestClient(create_app(settings, now_fn=clock), base_url="http://127.0.0.1")
     assert "Exam Persistente" in client2.get("/cursos").text
     session = client2.get(f"/sessao/{cid}/{M1}")
     assert session.status_code == 200
@@ -953,3 +953,10 @@ def test_export_zip_over_http_contains_created_course(client):
         assert f"cursos/{cid}/roadmap.json" in names
         assert f"cursos/{cid}/modulos/{M1}/itens.json" in names
         assert not any(".tarefas" in name for name in names)
+
+
+def test_stray_course_folder_does_not_break_home_and_courses(client, storage):
+    (storage.cursos_dir / "sem-roadmap").mkdir(parents=True, exist_ok=True)
+    assert client.get("/").status_code == 200
+    courses = client.get("/cursos")
+    assert courses.status_code == 200 and "sem-roadmap" in courses.text

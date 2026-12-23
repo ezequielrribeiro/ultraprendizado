@@ -7,6 +7,29 @@ projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
+Correções de segurança, robustez e desempenho após auditoria do repositório.
+
+### Segurança
+
+- **Proteção contra CSRF e DNS rebinding**: o middleware valida o cabeçalho `Host` (apenas loopback ou o host configurado) e recusa POST/PUT/DELETE com `Origin` de outro site ou `Sec-Fetch-Site: cross-site`/`same-site`. Um site visitado não consegue mais alterar `/configuracoes` (por exemplo, trocar a URL base da IA) nem chamar rotas destrutivas. A CLI avisa quando o servidor é iniciado fora do loopback, onde não há autenticação.
+
+### Corrigido
+
+- **Pasta de curso sem `roadmap.json`**: `Storage.iter_courses()` agora tolera `NotFoundError`; uma pasta órfã em `data/cursos/` não derruba mais as páginas `Hoje` e `Cursos` nem a CLI `list`.
+- **Classificação de erros de simulado**: o lote valida todos os valores e itens antes de gravar; o relatório é salvo a cada questão e classificações já gravadas no histórico são reaproveitadas, permitindo recuperar de falha parcial sem ficar preso em "já classificada".
+- **Fonte órfã na base de conhecimento**: novos uploads pulam IDs cuja pasta já existe; a remoção de fonte não ignora mais erro de `rmtree` (mantém o registro e mostra o erro).
+- **Avaliações repetidas**: `StudyService.apply_attempt()` é idempotente pelo `attempt_id`; reenviar a mesma avaliação não duplica SRS, contagem nem histórico (e reutilizar o ID em outro item é recusado).
+- **Upload em lote**: adicionar vários arquivos reindexa o curso uma única vez ao final (e reindexa o que já entrou se um arquivo posterior falhar).
+
+### Alterado
+
+- **Rotas não bloqueiam mais o servidor**: rotas que chamam IA/parse/reindexação de forma síncrona deixaram de ser `async def` e rodam no threadpool do FastAPI; chamadas demoradas (até o timeout da IA) não congelam mais as demais requisições.
+- **Verificação barata da base**: `has_indexed_content()` lê apenas o manifesto do índice em vez de reler e recalcular hash de todas as fontes e notas a cada página de módulo ou avaliação.
+- **Código web dividido por domínio**: `main.py` caiu de ~1.950 para ~230 linhas; filtros/constantes foram para `web/helpers.py`, o estado compartilhado para `web/services.py` (com aplicação centralizada das configurações ao vivo) e as rotas para `web/routes/{common,study,exam,knowledge,settings}.py`. O parser Markdown é criado uma vez por processo.
+- **CI**: novo job `Windows installer` que gera os artefatos, executa `install.ps1 -From dist` (instalação e atualização) em um `ULTRAPRENDIZADO_HOME` temporário e roda `doctor` e `--version`.
+
 ## [0.3.1] - 2026-12-22
 
 Correção da exclusão de cursos na interface.

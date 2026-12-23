@@ -33,3 +33,39 @@ jobs:
 
       - name: Tests
         run: uv run pytest -q
+
+  installer-windows:
+    name: Windows installer
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Build release artifacts
+        run: uv run --python 3.12 python scripts/release.py --clean
+
+      - name: Install and update from local bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $home = Join-Path $env:RUNNER_TEMP "ultra-home"
+          $env:ULTRAPRENDIZADO_HOME = $home
+          $status = Join-Path $env:RUNNER_TEMP "install-status.json"
+          $release = Get-Content .\dist\release.json -Raw | ConvertFrom-Json
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\dist\install.ps1 -From .\dist -StatusFile $status
+          if ($LASTEXITCODE -ne 0) { throw "fresh install failed" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\dist\install.ps1 -Update -From .\dist -Version $release.version -StatusFile $status
+          if ($LASTEXITCODE -ne 0) { throw "update failed" }
+          $result = Get-Content $status -Raw | ConvertFrom-Json
+          if (-not $result.finished) { throw "installer status reports failure: $($result.error)" }
+          $bin = (& uv tool dir --bin | Select-Object -First 1).Trim()
+          & (Join-Path $bin "ultraprendizado.exe") doctor
+          if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
+          & (Join-Path $bin "ultraprendizado.exe") --version

@@ -69,6 +69,8 @@ def start(
     typer.echo(f"Config: {env_path}")
     typer.echo(f"Dados: {Path(settings.data_dir).resolve()}")
     typer.echo(f"IA: {settings.llm_provider}  (Ctrl+C para encerrar)")
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        typer.echo("Aviso: o servidor não tem autenticação; não exponha em rede pública ou compartilhada.")
     if open_browser:
 
         def _open() -> None:

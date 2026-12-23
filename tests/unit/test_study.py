@@ -4,7 +4,7 @@ import pytest
 
 from tests.conftest import TODAY, exam_draft, make_course, skill_draft
 from ultraprendizado.core.models import CourseStatus, ErrorType, ItemType, StudyItem, StudyMode
-from ultraprendizado.core.storage import NotFoundError
+from ultraprendizado.core.storage import NotFoundError, new_attempt_id
 from ultraprendizado.core.study import StudyError, StudyService, format_objective_answer
 
 M1 = "01-fundamentos-e-arquitetura"
@@ -371,3 +371,27 @@ def test_course_progress_helper_reads_guides_and_items(storage, clock, exam_cour
     assert isinstance(progress.mode, StudyMode)
     assert [m.has_guide for m in progress.modules] == [True, False]
     assert progress.items_total == 8 and progress.due_count == 0
+
+
+def test_apply_attempt_is_idempotent_for_same_attempt_id(storage, clock, exam_course):
+    study = StudyService(storage, now_fn=clock)
+    aid = new_attempt_id()
+    first = study.apply_attempt(
+        exam_course, M1, "q-001", answer_text="B", correct=True, quality=4, attempt_id=aid
+    )
+    second = study.apply_attempt(
+        exam_course, M1, "q-001", answer_text="B", correct=True, quality=4, attempt_id=aid
+    )
+    assert first.attempt_id == second.attempt_id == aid
+    assert second.reps == first.reps and second.due_date == first.due_date
+    item = study.get_item(exam_course, M1, "q-001")
+    assert item.attempts == 1
+    events = [e for e in storage.read_history(exam_course) if e["kind"] == "attempt"]
+    assert len(events) == 1
+
+    other_item = study.get_item(exam_course, M1, "q-002")
+    assert other_item.attempts == 0
+    with pytest.raises(StudyError):
+        study.apply_attempt(
+            exam_course, M1, "q-002", answer_text="x", correct=True, quality=4, attempt_id=aid
+        )

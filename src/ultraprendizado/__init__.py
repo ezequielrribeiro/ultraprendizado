@@ -1,3 +1,3 @@
-"""ultraprendizado — motor de estudo ativo e ultralearning local-first."""
+"""ultraprendizado â€” motor de estudo ativo e ultralearning local-first."""
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"

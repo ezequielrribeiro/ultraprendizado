@@ -827,3 +827,36 @@ def test_export_zip_includes_knowledge_files(storage, clock, cid):
     assert f"cursos/{cid}/conhecimento/indice/chunks.json" in names
     assert f"cursos/{cid}/conhecimento/indice/manifesto.json" in names
     assert any(name.endswith("/conhecimento/caderno/nt-0001-nota-1.md") for name in names)
+
+
+def test_add_source_skips_orphan_folder_without_registry_entry(storage, clock, cid):
+    kb = make_kb(storage, clock)
+    orphan = storage.course_dir(cid) / "conhecimento" / "fontes" / "src-0001"
+    orphan.mkdir(parents=True)
+    (orphan / "conteudo.md").write_text("?rf?", encoding="utf-8")
+
+    result = kb.add_source(cid, title="Nova", text=LAMBDA_TEXT)
+    assert result.meta.id == "src-0002"
+    assert (orphan / "conteudo.md").read_text(encoding="utf-8") == "?rf?"
+    assert kb.search(cid, "Lambda").hits
+
+
+def test_add_source_can_defer_reindex(storage, clock, cid):
+    kb = make_kb(storage, clock)
+    first = kb.add_source(cid, title="A", text=LAMBDA_TEXT, auto_reindex=False)
+    second = kb.add_source(cid, title="B", text=PYTHON_TEXT, auto_reindex=False)
+    assert first.report is None and second.report is None
+    report = kb.reindex(cid)
+    assert report.docs_indexed == 2
+    assert kb.search(cid, "Lambda").hits and kb.search(cid, "tuplas").hits
+
+
+def test_has_indexed_content_reads_only_the_manifest(storage, clock, cid):
+    kb = make_kb(storage, clock)
+    assert kb.has_indexed_content(cid) is False
+    kb.add_source(cid, title="Lambda", text=LAMBDA_TEXT)
+    assert kb.has_indexed_content(cid) is True
+    content = storage.course_dir(cid) / "conhecimento" / "fontes" / "src-0001" / "conteudo.md"
+    content.unlink()
+    assert kb.has_indexed_content(cid) is True
+    assert kb.index_status(cid).outdated is True

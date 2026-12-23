@@ -20,7 +20,7 @@ def _env_client(tmp_path, clock, monkeypatch, content: str = ""):
     env_path = tmp_path / ".env"
     env_path.write_text(f"ULTRAPRENDIZADO_DATA_DIR={tmp_path / 'data'}\n{content}", encoding="utf-8")
     app = create_app(load_settings(env_path), now_fn=clock, env_file=env_path)
-    return TestClient(app), app, env_path
+    return TestClient(app, base_url="http://127.0.0.1"), app, env_path
 
 
 # ---------------------------------------------------------------------------
@@ -228,7 +228,7 @@ def test_language_switch_cookie_and_english_pages(app, client, storage, clock):
 
 
 def test_accept_language_negotiation_and_english_flow(app, storage, clock):
-    client = TestClient(app, headers={"accept-language": "en-US,en;q=0.9"})
+    client = TestClient(app, headers={"accept-language": "en-US,en;q=0.9"}, base_url="http://127.0.0.1")
     home = client.get("/")
     assert '<html lang="en-US">' in home.text and "What is your next study action?" in home.text
     assert "Configurações" not in home.text
@@ -258,7 +258,7 @@ def test_accept_language_negotiation_and_english_flow(app, storage, clock):
 
 
 def test_manual_prompt_is_generated_in_selected_language(app, storage, clock):
-    client = TestClient(app, headers={"accept-language": "en-US"})
+    client = TestClient(app, headers={"accept-language": "en-US"}, base_url="http://127.0.0.1")
     response = client.post(
         "/novo",
         data={"mode": "exam", "title": "Exame EN", "objective": "Pass the exam", "daily_minutes": "30"},

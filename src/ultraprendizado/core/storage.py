@@ -337,12 +337,12 @@ class Storage:
     def load_all_items(self, course_id: str, roadmap: Roadmap) -> dict[str, list[StudyItem]]:
         return {meta.id: self.load_items(course_id, meta.id) for meta in roadmap.modules}
 
-    def iter_courses(self) -> Iterator[tuple[str, Roadmap | None, DataCorruptionError | None]]:
-        """Itera cursos sem explodir quando um roadmap está corrompido."""
+    def iter_courses(self) -> Iterator[tuple[str, Roadmap | None, DataCorruptionError | NotFoundError | None]]:
+        """Itera cursos sem explodir quando um roadmap está corrompido ou ausente."""
         for course_id in self.list_course_ids():
             try:
                 yield course_id, self.load_roadmap(course_id), None
-            except DataCorruptionError as exc:
+            except (DataCorruptionError, NotFoundError) as exc:
                 yield course_id, None, exc
 
     # -- histórico ----------------------------------------------------------

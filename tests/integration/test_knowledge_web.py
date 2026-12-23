@@ -720,7 +720,7 @@ def test_guide_uses_knowledge_base_records_provenance_and_can_be_disabled(client
 def test_knowledge_in_llm_disabled_skips_guide_and_evaluation_context(tmp_path, clock, storage):
     settings = Settings(_env_file=None, data_dir=tmp_path / "data", llm_provider="manual", knowledge_in_llm=False)
     app = create_app(settings, now_fn=clock)
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1")
     cid = create_course_via_bridge(client, skill_draft(), mode="skill", title="Skill Sem KB no Prompt")
     client.post(
         f"/cursos/{cid}/conhecimento/fontes",
@@ -853,7 +853,7 @@ def test_local_embeddings_unavailable_falls_back_to_lexical_in_web(tmp_path, clo
         embedding_model="modelo-inexistente/para-teste",
     )
     app = create_app(settings, now_fn=clock)
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1")
     cid = create_course_via_bridge(client, exam_draft(), mode="exam", title="Curso Embed")
     added = add_text(client, cid, title="Aula Lambda", text=LAMBDA_SRC)
     assert added.status_code == 303
@@ -885,7 +885,7 @@ def test_knowledge_backup_zip_and_restart_persistence(client, app, settings, clo
     assert any(name.endswith("/conhecimento/caderno/nt-0001-nota-1.md") for name in names)
 
     # "reiniciar" o app com o mesmo DATA_DIR mantém fontes, notas, índice e busca
-    fresh = TestClient(create_app(settings, now_fn=clock))
+    fresh = TestClient(create_app(settings, now_fn=clock), base_url="http://127.0.0.1")
     dash = fresh.get(kb_url(cid))
     assert dash.status_code == 200 and "Aula 1 — Lambda" in dash.text and "Nota 1" in dash.text
     search = fresh.get(kb_url(cid, "/busca?q=jabuticaba"))
@@ -893,3 +893,24 @@ def test_knowledge_backup_zip_and_restart_persistence(client, app, settings, clo
     search2 = fresh.get(kb_url(cid, "/busca?q=computa%C3%A7%C3%A3o"))
     assert "Aula 1 — Lambda" in search2.text
     assert client.get("/cursos").text.count("Curso KB") >= 1
+
+
+def test_multi_upload_reindexes_course_once(client, app, cid, monkeypatch):
+    kb = app.state.knowledge
+    calls = []
+    original = kb.reindex
+
+    def counted(course_id, *args, **kwargs):
+        calls.append(course_id)
+        return original(course_id, *args, **kwargs)
+
+    monkeypatch.setattr(kb, "reindex", counted)
+    files = [
+        ("files", ("aula-a.txt", b"Texto sobre Lambda e S3.", "text/plain")),
+        ("files", ("aula-b.txt", b"Texto sobre KMS e MFA.", "text/plain")),
+    ]
+    response = add_files(client, cid, files)
+    assert response.status_code == 303
+    assert calls == [cid]
+    assert len(kb.list_sources(cid)) == 2
+    assert kb.search(cid, "KMS").hits

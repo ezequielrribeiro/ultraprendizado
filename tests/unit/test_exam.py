@@ -238,3 +238,40 @@ def test_roundtrip_report_fields_and_aggregates(exam_env, storage, clock):
     loaded = storage.load_simulado(course_id, report.id)
     assert loaded.model_dump() == done.model_dump()
     assert [r.id for r in storage.list_simulados(course_id)] == [report.id]
+
+
+def test_classify_batch_validates_first_and_recovers_partial_writes(exam_env, storage, clock):
+    course_id, study, service = exam_env
+    report = service.start(course_id, n=2, rng=random.Random(2))
+    lookup = item_lookup(storage, course_id)
+    answers = {}
+    for question in report.questions:
+        item = lookup[(question.module_id, question.item_id)]
+        wrong = next(i for i in range(len(item.options)) if i not in item.correct_options)
+        answers[(question.module_id, question.item_id)] = [wrong]
+    submitted = service.submit(course_id, report.id, answers)
+    assert sum(1 for q in submitted.questions if q.pending_classification) == 2
+    keys = [(q.module_id, q.item_id) for q in submitted.questions]
+
+    with pytest.raises(ExamError):
+        service.classify_errors(course_id, report.id, {keys[0]: "lacuna", keys[1]: "none"})
+    kinds = [e["kind"] for e in storage.read_history(course_id)]
+    assert kinds.count("error_classified") == 0
+    assert all(q.pending_classification for q in service.get(course_id, report.id).questions)
+
+    # classifica??o j? gravada (ex.: queda entre classify_error e salvar o relat?rio)
+    first = service.get(course_id, report.id).questions[0]
+    study.classify_error(
+        course_id=course_id,
+        module_id=first.module_id,
+        item_id=first.item_id,
+        attempt_id=first.attempt_id,
+        error_type="pegadinha",
+        ts=clock.now(),
+    )
+    result = service.classify_errors(course_id, report.id, {keys[0]: "lacuna", keys[1]: "atencao"})
+    assert result.questions[0].error_type.value == "pegadinha"
+    assert result.questions[1].error_type.value == "atencao"
+    assert all(not q.pending_classification for q in result.questions)
+    kinds = [e["kind"] for e in storage.read_history(course_id)]
+    assert kinds.count("error_classified") == 2

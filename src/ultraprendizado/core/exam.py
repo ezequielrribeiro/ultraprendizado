@@ -210,9 +210,13 @@ class ExamService:
             report = self.storage.load_simulado(course_id, simulado_id)
             if report.status != SimStatus.FINISHED:
                 raise ExamError("classifique os erros somente após entregar o simulado")
-            for question in report.questions:
-                if not question.pending_classification:
-                    continue
+            pending = [question for question in report.questions if question.pending_classification]
+            if not pending:
+                return report
+            roadmap = self.storage.load_roadmap(course_id)
+            items_by_module = self.storage.load_all_items(course_id, roadmap)
+            planned: list[tuple[SimQuestion, ErrorType, bool]] = []
+            for question in pending:
                 key = (question.module_id, question.item_id)
                 raw = mapping.get(key, ErrorType.GAP)
                 try:
@@ -223,19 +227,29 @@ class ExamService:
                     raise ExamError("escolha entre lacuna, pegadinha ou atencao")
                 if question.attempt_id is None:
                     raise ExamError("tentativa do simulado sem identificador; reabra o relatório")
-                try:
-                    self.study.classify_error(
-                        course_id=course_id,
-                        module_id=question.module_id,
-                        item_id=question.item_id,
-                        attempt_id=question.attempt_id,
-                        error_type=error,
-                        ts=now,
-                    )
-                except StudyError as exc:
-                    raise ExamError(str(exc)) from exc
+                items = items_by_module.get(question.module_id, [])
+                if not any(item.id == question.item_id for item in items):
+                    raise ExamError(f"item da questão não existe mais: {question.item_id}")
+                already = self.study.classification_for(course_id, question.attempt_id)
+                if already is not None:
+                    planned.append((question, ErrorType(already), True))
+                else:
+                    planned.append((question, error, False))
+            for question, error, already in planned:
+                if not already:
+                    try:
+                        self.study.classify_error(
+                            course_id=course_id,
+                            module_id=question.module_id,
+                            item_id=question.item_id,
+                            attempt_id=question.attempt_id,
+                            error_type=error,
+                            ts=now,
+                        )
+                    except StudyError as exc:
+                        raise ExamError(str(exc)) from exc
                 question.error_type = error
-            self.storage.save_simulado(report)
+                self.storage.save_simulado(report)
             return report
 
     def get(self, course_id: str, simulado_id: str) -> SimuladoReport:
