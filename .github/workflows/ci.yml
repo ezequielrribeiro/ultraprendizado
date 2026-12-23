@@ -55,8 +55,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $home = Join-Path $env:RUNNER_TEMP "ultra-home"
-          $env:ULTRAPRENDIZADO_HOME = $home
+          $ultraHome = Join-Path $env:RUNNER_TEMP "ultra-home"
+          $env:ULTRAPRENDIZADO_HOME = $ultraHome
           $status = Join-Path $env:RUNNER_TEMP "install-status.json"
           $release = Get-Content .\dist\release.json -Raw | ConvertFrom-Json
           powershell -NoProfile -ExecutionPolicy Bypass -File .\dist\install.ps1 -From .\dist -StatusFile $status
