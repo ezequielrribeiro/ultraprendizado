@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from ..core.models import AnswerDraft, CourseDraft, Evaluation, GuideDraft, TaskKind
+from ..core.models import AnswerDraft, CourseDraft, Evaluation, GuideDraft, TaskKind, format_validation_error
 
 RESPONSE_MODELS: dict[TaskKind, type[BaseModel]] = {
     TaskKind.COURSE_DRAFT: CourseDraft,
@@ -19,19 +19,6 @@ RESPONSE_MODELS: dict[TaskKind, type[BaseModel]] = {
 
 class ResponseFormatError(Exception):
     """A resposta colada/gerada não contém JSON válido ou não respeita o schema."""
-
-
-def describe_validation_error(exc: ValidationError, limit: int = 5) -> str:
-    parts: list[str] = []
-    errors = exc.errors()
-    for err in errors[:limit]:
-        loc = ".".join(str(p) for p in err.get("loc", ())) or "raiz"
-        message = str(err.get("msg", "valor inválido")).removeprefix("Value error, ")
-        parts.append(f"{loc}: {message}")
-    total = len(errors)
-    if total > limit:
-        parts.append(f"... e mais {total - limit} erro(s)")
-    return "; ".join(parts)
 
 
 def extract_json_object(text: str) -> dict[str, Any]:
@@ -73,7 +60,9 @@ def validate_response(
     try:
         parsed = model.model_validate(raw)
     except ValidationError as exc:
-        raise ResponseFormatError(f"a resposta não segue o formato esperado: {describe_validation_error(exc)}") from exc
+        raise ResponseFormatError(
+            f"a resposta não segue o formato esperado: {format_validation_error(exc, limit=5)}"
+        ) from exc
     if task_kind == TaskKind.ASK and allowed_refs is not None:
         assert isinstance(parsed, AnswerDraft)
         unknown = [ref for ref in parsed.cited_refs if ref not in allowed_refs]
@@ -86,6 +75,3 @@ def validate_response(
     return parsed  # type: ignore[return-value]
 
 
-def parse_structured(kind: TaskKind | str, text: str) -> CourseDraft | GuideDraft | Evaluation | AnswerDraft:
-    """Alias semântico para ``validate_response``."""
-    return validate_response(kind, text)

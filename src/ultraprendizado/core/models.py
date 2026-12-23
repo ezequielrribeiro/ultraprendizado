@@ -7,7 +7,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 # ---------------------------------------------------------------------------
 # Identificadores válidos (também usados contra path traversal)
@@ -170,6 +170,18 @@ class SimStatus(StrEnum):
 
 class DomainModel(BaseModel):
     model_config = ConfigDict(extra="ignore", use_enum_values=False)
+
+
+def format_validation_error(exc: ValidationError, *, limit: int = 4, empty_label: str = "raiz") -> str:
+    """Resume erros de validação do Pydantic em uma linha amigável."""
+    parts: list[str] = []
+    for err in exc.errors()[:limit]:
+        loc = ".".join(str(p) for p in err.get("loc", ())) or empty_label
+        message = str(err.get("msg", "valor inválido")).removeprefix("Value error, ")
+        parts.append(f"{loc}: {message}")
+    if exc.error_count() > limit:
+        parts.append(f"... e mais {exc.error_count() - limit} erro(s)")
+    return "; ".join(parts)
 
 
 def _strip_non_empty(value: Any, field_name: str) -> Any:

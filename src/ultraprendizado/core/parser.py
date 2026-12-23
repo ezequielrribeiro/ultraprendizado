@@ -25,7 +25,7 @@ def normalize_text(text: str) -> str:
     return text.strip()
 
 
-def _decode_text(data: bytes) -> str:
+def decode_text(data: bytes) -> str:
     for encoding in ("utf-8-sig", "utf-8", "cp1252"):
         try:
             return data.decode(encoding)
@@ -34,7 +34,8 @@ def _decode_text(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def _extract_pdf(data: bytes) -> str:
+def extract_pdf_pages(data: bytes) -> list[str]:
+    """Extrai o texto normalizado de cada página de um PDF (texto vazio é omitido)."""
     try:
         reader = PdfReader(io.BytesIO(data))
     except Exception as exc:  # pypdf levanta exceções variadas
@@ -49,16 +50,19 @@ def _extract_pdf(data: bytes) -> str:
     pages: list[str] = []
     try:
         for page in reader.pages:
-            pages.append(page.extract_text() or "")
+            pages.append(normalize_text(page.extract_text() or ""))
     except Exception as exc:
         raise MaterialError("falha ao extrair texto do PDF enviado") from exc
-    text = normalize_text("\n\n".join(pages))
-    if len(text) < MIN_PDF_TEXT_CHARS:
+    if sum(len(page) for page in pages) < MIN_PDF_TEXT_CHARS:
         raise MaterialError(
             "o PDF parece ser escaneado (sem camada de texto). OCR não é suportado na V1; "
             "cole o texto ou use um PDF com texto selecionável."
         )
-    return text
+    return pages
+
+
+def _extract_pdf(data: bytes) -> str:
+    return normalize_text("\n\n".join(extract_pdf_pages(data)))
 
 
 def extract_from_bytes(filename: str, data: bytes, max_upload_mb: int = 15) -> str:
@@ -72,7 +76,7 @@ def extract_from_bytes(filename: str, data: bytes, max_upload_mb: int = 15) -> s
     if extension == ".pdf":
         return _extract_pdf(data)
     if extension in SUPPORTED_TEXT_EXTENSIONS:
-        text = normalize_text(_decode_text(data))
+        text = normalize_text(decode_text(data))
         if not text:
             raise MaterialError("o arquivo enviado não contém texto")
         return text

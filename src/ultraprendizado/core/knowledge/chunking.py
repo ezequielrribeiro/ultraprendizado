@@ -8,18 +8,14 @@
 
 from __future__ import annotations
 
-import io
 import re
 from dataclasses import dataclass
 
-from pypdf import PdfReader
-
-from ..parser import MaterialError, normalize_text
+from ..parser import MaterialError, extract_pdf_pages, normalize_text
 
 _HEADER_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*#*\s*$")
 _PAGE_HEADING_RE = re.compile(r"^Página\s+(\d+)$", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+|\n+")
-_MIN_PDF_TEXT_CHARS = 50
 
 
 @dataclass
@@ -172,33 +168,6 @@ def chunk_markdown(markdown: str, *, max_chars: int = 800, overlap: int = 120) -
 # ---------------------------------------------------------------------------
 # PDF e texto simples
 # ---------------------------------------------------------------------------
-
-
-def extract_pdf_pages(data: bytes) -> list[str]:
-    """Extrai o texto de cada página de um PDF (texto vazio é omitido)."""
-    try:
-        reader = PdfReader(io.BytesIO(data))
-    except Exception as exc:  # pypdf levanta exceções variadas
-        raise MaterialError("não foi possível ler o PDF enviado; o arquivo pode estar corrompido ou protegido") from exc
-    if getattr(reader, "is_encrypted", False):
-        try:
-            unlocked = reader.decrypt("")
-        except Exception as exc:
-            raise MaterialError("o PDF enviado está protegido por senha") from exc
-        if not unlocked:
-            raise MaterialError("o PDF enviado está protegido por senha")
-    pages: list[str] = []
-    try:
-        for page in reader.pages:
-            pages.append(normalize_text(page.extract_text() or ""))
-    except Exception as exc:
-        raise MaterialError("falha ao extrair texto do PDF enviado") from exc
-    if sum(len(page) for page in pages) < _MIN_PDF_TEXT_CHARS:
-        raise MaterialError(
-            "o PDF parece ser escaneado (sem camada de texto). OCR não é suportado; "
-            "cole o texto ou use um PDF com texto selecionável."
-        )
-    return pages
 
 
 def pdf_to_markdown(data: bytes, *, title: str) -> str:

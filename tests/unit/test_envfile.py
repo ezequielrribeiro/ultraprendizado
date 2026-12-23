@@ -5,7 +5,6 @@ from __future__ import annotations
 from ultraprendizado.envfile import (
     format_env_value,
     parse_env_text,
-    read_env_file,
     update_env_text,
     write_env_file,
 )
@@ -79,10 +78,10 @@ def test_update_env_text_preserves_crlf_and_removes_when_asked():
 
 def test_write_env_file_is_atomic_and_reports_changes(tmp_path):
     path = tmp_path / ".env"
-    assert read_env_file(path) == {}
+    assert not path.exists()
     changed = write_env_file(path, {"ULTRAPRENDIZADO_PORT": "8001", "ULTRAPRENDIZADO_HOST": "127.0.0.1"})
     assert changed is True
-    assert read_env_file(path) == {
+    assert parse_env_text(path.read_text(encoding="utf-8")) == {
         "ULTRAPRENDIZADO_PORT": "8001",
         "ULTRAPRENDIZADO_HOST": "127.0.0.1",
     }

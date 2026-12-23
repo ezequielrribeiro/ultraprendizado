@@ -7,6 +7,20 @@ projeto adere a [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-22
+
+Itens "nice to have" restantes da auditoria: código mais enxuto e instalador consistente.
+
+### Removido
+
+- **HTMX vendorizado sem uso**: `src/ultraprendizado/web/static/htmx.min.js` (~51 KB) era carregado em toda página sem nenhum atributo `hx-`; o `<script>` saiu de `base.html` e o arquivo foi apagado.
+- **Código morto**: alias `parse_structured` (nunca chamado), `read_env_file` (usado só por teste) e o wrapper `_atomic_write_text`/`atomic_write_text` duplicado.
+
+### Alterado
+
+- **Helpers unificados**: `decode_text` e `extract_pdf_pages` agora vivem só em `core/parser.py` (o chunker importa o extrator de PDF em vez de duplicar leitura/descriptografia); o resumo de erros Pydantic virou `format_validation_error` em `core/models.py`, usado por storage, base de conhecimento e validação de respostas da IA. O parsing Markdown já era criado uma vez por processo desde a 0.3.2.
+- **Instalador Windows honra o Python do manifesto**: `install.ps1` lê `python` do `release.json` (validado no formato `3.12`/`3.12.1`) em vez de fixar `3.12`, alinhado ao `update.py` em Linux/macOS; ausente mantém o padrão `3.12`.
+
 ## [0.3.2] - 2026-12-22
 
 Correções de segurança, robustez e desempenho após auditoria do repositório.

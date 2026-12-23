@@ -27,6 +27,7 @@ from .models import (
     StudyItem,
     Task,
     TaskKind,
+    format_validation_error,
     is_valid_course_id,
     is_valid_module_id,
     is_valid_simulado_id,
@@ -102,7 +103,7 @@ def new_task_id() -> str:
     return uuid.uuid4().hex
 
 
-def _atomic_write_text(path: Path, text: str) -> None:
+def atomic_write_text(path: Path, text: str) -> None:
     """Escreve em arquivo temporário no mesmo diretório e troca com ``os.replace``."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
@@ -120,13 +121,9 @@ def _atomic_write_text(path: Path, text: str) -> None:
         raise
 
 
-def atomic_write_text(path: Path, text: str) -> None:
-    _atomic_write_text(path, text)
-
-
 def atomic_write_json(path: Path, data: Any) -> None:
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-    _atomic_write_text(path, text)
+    atomic_write_text(path, text)
 
 
 def append_jsonl(path: Path, record: dict[str, Any]) -> None:
@@ -227,23 +224,13 @@ class Storage:
             return model.model_validate(data)
         except ValidationError as exc:
             rel = self._rel(path)
-            raise DataCorruptionError(f"Dados inválidos em {rel}: {self._format_validation(exc)}") from exc
+            raise DataCorruptionError(f"Dados inválidos em {rel}: {format_validation_error(exc)}") from exc
 
     def _rel(self, path: Path) -> str:
         try:
             return path.resolve().relative_to(self.data_dir.resolve()).as_posix()
         except ValueError:
             return str(path)
-
-    @staticmethod
-    def _format_validation(exc: ValidationError, limit: int = 4) -> str:
-        parts = []
-        for err in exc.errors()[:limit]:
-            loc = ".".join(str(p) for p in err.get("loc", ())) or "raiz"
-            parts.append(f"{loc}: {err.get('msg', 'valor inválido')}")
-        if exc.error_count() > limit:
-            parts.append(f"... e mais {exc.error_count() - limit} erro(s)")
-        return "; ".join(parts)
 
     # -- cursos / roadmap ---------------------------------------------------
 
@@ -278,21 +265,21 @@ class Storage:
         return path.read_text(encoding="utf-8") if path.exists() else None
 
     def write_blueprint(self, course_id: str, markdown: str) -> None:
-        _atomic_write_text(self._course_file(course_id, "00-blueprint.md"), markdown.rstrip() + "\n")
+        atomic_write_text(self._course_file(course_id, "00-blueprint.md"), markdown.rstrip() + "\n")
 
     def read_source(self, course_id: str) -> str | None:
         path = self._course_file(course_id, "fonte.md")
         return path.read_text(encoding="utf-8") if path.exists() else None
 
     def write_source(self, course_id: str, text: str) -> None:
-        _atomic_write_text(self._course_file(course_id, "fonte.md"), text)
+        atomic_write_text(self._course_file(course_id, "fonte.md"), text)
 
     def read_guide(self, course_id: str, module_id: str) -> str | None:
         path = self._module_file(course_id, module_id, "guia-enxuto.md")
         return path.read_text(encoding="utf-8") if path.exists() else None
 
     def write_guide(self, course_id: str, module_id: str, markdown: str) -> None:
-        _atomic_write_text(self._module_file(course_id, module_id, "guia-enxuto.md"), markdown.rstrip() + "\n")
+        atomic_write_text(self._module_file(course_id, module_id, "guia-enxuto.md"), markdown.rstrip() + "\n")
 
     def list_guide_modules(self, course_id: str, roadmap: Roadmap) -> set[str]:
         return {m.id for m in roadmap.modules if self._module_file(course_id, m.id, "guia-enxuto.md").exists()}

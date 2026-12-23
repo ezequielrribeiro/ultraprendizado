@@ -256,6 +256,13 @@ try {
     if ($Version -and $Version -ne $statusVersion) {
         throw "manifest version $statusVersion does not match -Version $Version"
     }
+    if ($manifest.python) {
+        $manifestPython = [string]$manifest.python
+        if ($manifestPython -notmatch '^\d+\.\d+(\.\d+)?$') {
+            throw "manifest python must look like 3.12: $manifestPython"
+        }
+        $PythonPin = $manifestPython
+    }
     $base = Get-ManifestBase $source
     if ($DryRun) {
         Write-Host "dry-run: would install $statusVersion from $base into $StateDir"

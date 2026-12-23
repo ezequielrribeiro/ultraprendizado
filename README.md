@@ -103,7 +103,7 @@ pip install pytest ruff   # apenas para desenvolvimento
 ultraprendizado start --open
 ```
 
-> O frontend é 100% servido pelo Python: Jinja2 + HTMX local (`src/ultraprendizado/web/static/htmx.min.js`) + CSS + JS sem build Node. Funciona offline, exceto pelas chamadas à API de IA quando configurada.
+> O frontend é 100% servido pelo Python: Jinja2 + CSS + JS sem build Node e sem dependências de frontend. Funciona offline, exceto pelas chamadas à API de IA quando configurada.
 
 ---
 

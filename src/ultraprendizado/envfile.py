@@ -110,15 +110,6 @@ def update_env_text(
     return newline.join(changed_lines) + newline
 
 
-def read_env_file(path: Path) -> dict[str, str]:
-    """Lê um ``.env``; arquivo inexistente devolve um dicionário vazio."""
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return {}
-    return parse_env_text(text)
-
-
 def write_env_file(
     path: Path,
     updates: Mapping[str, object],
@@ -155,7 +146,6 @@ def write_env_file(
 __all__ = [
     "format_env_value",
     "parse_env_text",
-    "read_env_file",
     "update_env_text",
     "write_env_file",
 ]

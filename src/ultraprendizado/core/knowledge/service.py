@@ -28,8 +28,9 @@ from ..models import (
     NoteKind,
     SourceKind,
     SourceMeta,
+    format_validation_error,
 )
-from ..parser import MaterialError, normalize_text
+from ..parser import MaterialError, decode_text, normalize_text
 from ..storage import (
     DataCorruptionError,
     InvalidIdentifierError,
@@ -179,24 +180,6 @@ class KnowledgeVerifyReport:
 # ---------------------------------------------------------------------------
 
 
-def _decode_text(data: bytes) -> str:
-    for encoding in ("utf-8-sig", "utf-8", "cp1252"):
-        try:
-            return data.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return data.decode("utf-8", errors="replace")
-
-
-def _validation_message(exc: ValidationError) -> str:
-    parts = []
-    for err in exc.errors()[:4]:
-        loc = ".".join(str(p) for p in err.get("loc", ())) or "campo"
-        message = str(err.get("msg", "valor inválido")).removeprefix("Value error, ")
-        parts.append(f"{loc}: {message}")
-    return "; ".join(parts)
-
-
 def _source_sort_key(source: SourceMeta) -> tuple:
     return (source.section is None, (source.section or "").casefold(), source.order, source.id)
 
@@ -336,16 +319,16 @@ class KnowledgeService:
             raise MaterialError(f"arquivo maior que o limite de {self.max_upload_mb} MB")
         extension = Path(filename or "").suffix.lower()
         if extension in _TRANSCRIPT_EXTENSIONS:
-            return SourceKind.TRANSCRICAO, convert_transcript(_decode_text(data), title=title)
+            return SourceKind.TRANSCRICAO, convert_transcript(decode_text(data), title=title)
         if extension == ".pdf":
             return SourceKind.PDF, pdf_to_markdown(data, title=title)
         if extension in (".md", ".markdown"):
-            markdown = normalize_text(_decode_text(data))
+            markdown = normalize_text(decode_text(data))
             if not markdown:
                 raise MaterialError("o arquivo Markdown está vazio")
             return SourceKind.MARKDOWN, markdown + "\n"
         if extension == ".txt":
-            return SourceKind.TEXTO, plain_to_markdown(_decode_text(data), title=title)
+            return SourceKind.TEXTO, plain_to_markdown(decode_text(data), title=title)
         shown = extension or "sem extensão"
         raise MaterialError(f"formato não suportado: {shown}. Envie .srt, .vtt, .pdf, .md ou .txt (ou cole o texto)")
 
@@ -415,7 +398,7 @@ class KnowledgeService:
                     updated_at=now,
                 )
             except ValidationError as exc:
-                raise KnowledgeError(_validation_message(exc)) from exc
+                raise KnowledgeError(format_validation_error(exc, empty_label="campo")) from exc
 
             self._kbase(course_id, create=True)
             directory = self._source_dir(course_id, source_id)
@@ -470,7 +453,7 @@ class KnowledgeService:
             try:
                 updated = SourceMeta.model_validate(data)
             except ValidationError as exc:
-                raise KnowledgeError(_validation_message(exc)) from exc
+                raise KnowledgeError(format_validation_error(exc, empty_label="campo")) from exc
             content_path = self._source_dir(course_id, source_id) / "conteudo.md"
             markdown = content_path.read_text(encoding="utf-8") if content_path.exists() else ""
             updated = updated.model_copy(
@@ -583,7 +566,7 @@ class KnowledgeService:
                     body=body,
                 )
             except ValidationError as exc:
-                raise KnowledgeError(_validation_message(exc)) from exc
+                raise KnowledgeError(format_validation_error(exc, empty_label="campo")) from exc
             directory = self._caderno_dir(course_id, create=True)
             path = ensure_within(directory / note_filename(note.id, note.title), directory)
             atomic_write_text(path, serialize_note(note))
@@ -628,7 +611,7 @@ class KnowledgeService:
             try:
                 updated = Note.model_validate(data)
             except ValidationError as exc:
-                raise KnowledgeError(_validation_message(exc)) from exc
+                raise KnowledgeError(format_validation_error(exc, empty_label="campo")) from exc
             atomic_write_text(path, serialize_note(updated))
             report = self.reindex(course_id) if self.auto_reindex else None
             return NoteOperationResult(note=updated, report=report)
