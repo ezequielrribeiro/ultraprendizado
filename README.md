@@ -23,7 +23,7 @@ de qualquer LLM) e também suporta **Gemini nativo**, **OpenAI-compatible** e
 > regras de negócio, CLI e atualização — está em
 > [`docs/guia-completo.md`](docs/guia-completo.md).
 
-<!-- TODO(portfólio): screenshot da tela "Hoje" / sessão ativa aqui -->
+![Tela Hoje do ultraprendizado, com revisões e próximo bloco de estudo (dados de demonstração)](docs/assets/ultraprendizado.png)
 
 ## Destaques
 
